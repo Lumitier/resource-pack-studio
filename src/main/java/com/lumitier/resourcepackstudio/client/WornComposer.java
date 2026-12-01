@@ -3,12 +3,11 @@ package com.lumitier.resourcepackstudio.client;
 import com.lumitier.resourcepackstudio.scan.EntityModels;
 import com.lumitier.resourcepackstudio.scan.StudioItem;
 import com.lumitier.resourcepackstudio.scan.StudioItems;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.resource.InputSupplier;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
-
 import javax.imageio.ImageIO;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.IoSupplier;
 import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -113,8 +112,8 @@ final class WornComposer {
 
 	private static BufferedImage readVanilla(String modern) {
 		try {
-			InputSupplier<InputStream> in = MinecraftClient.getInstance().getDefaultResourcePack()
-				.open(ResourceType.CLIENT_RESOURCES, Identifier.ofVanilla("textures/" + modern + ".png"));
+			IoSupplier<InputStream> in = Minecraft.getInstance().getVanillaPackResources().fullResources()
+				.getResource(PackType.CLIENT_RESOURCES, Identifier.withDefaultNamespace("textures/" + modern + ".png"));
 			if (in == null) {
 				return null;
 			}

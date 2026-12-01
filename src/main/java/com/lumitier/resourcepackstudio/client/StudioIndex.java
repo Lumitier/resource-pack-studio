@@ -5,8 +5,6 @@ import com.lumitier.resourcepackstudio.scan.PackScanner;
 import com.lumitier.resourcepackstudio.scan.ScanReport;
 import com.lumitier.resourcepackstudio.scan.StudioItem;
 import com.lumitier.resourcepackstudio.scan.StudioItems;
-import net.minecraft.client.MinecraftClient;
-
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -19,6 +17,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
 
 /**
  * Das Ergebnis der letzten Suche und die Auswahl pro Item.
@@ -448,7 +447,7 @@ public final class StudioIndex {
 			ResourcePackStudio.LOGGER.error("[Resource Pack Studio] Scan failed.", e);
 		}
 		PackScanner.Result done = r;
-		MinecraftClient.getInstance().execute(() -> apply(done));
+		Minecraft.getInstance().execute(() -> apply(done));
 	}
 
 	/** Auf dem Render-Thread: neues Ergebnis uebernehmen. */

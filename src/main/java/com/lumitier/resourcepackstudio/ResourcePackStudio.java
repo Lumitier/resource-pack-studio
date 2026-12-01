@@ -1,6 +1,5 @@
 package com.lumitier.resourcepackstudio;
 
-import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -15,7 +14,7 @@ public final class ResourcePackStudio {
 
 	/** Ordner der Mod im Spielverzeichnis - fuer Bericht und eigene Packs. */
 	public static Path home() {
-		return FabricLoader.getInstance().getGameDir().resolve(MOD_ID);
+		return com.lumitier.lumilib.Platform.gameDir().resolve(MOD_ID);
 	}
 
 	/**
@@ -28,6 +27,6 @@ public final class ResourcePackStudio {
 
 	/** Minecrafts eigener Pack-Ordner. */
 	public static Path resourcePacksDir() {
-		return FabricLoader.getInstance().getGameDir().resolve("resourcepacks");
+		return com.lumitier.lumilib.Platform.gameDir().resolve("resourcepacks");
 	}
 }

@@ -6,10 +6,6 @@ import com.lumitier.resourcepackstudio.ResourcePackStudio;
 import com.lumitier.resourcepackstudio.scan.EntityModels;
 import com.lumitier.resourcepackstudio.scan.PackScanner;
 import com.lumitier.resourcepackstudio.scan.StudioItem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.resource.ResourcePackManager;
-import net.minecraft.resource.ResourcePackProfile;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -25,6 +21,9 @@ import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackRepository;
 
 /**
  * Baut aus der Auswahl ein Resource Pack - als .zip im resourcepacks-Ordner.
@@ -75,7 +74,7 @@ public final class PackBuilder {
 	public static String defaultName() {
 		String player = "Player";
 		try {
-			player = MinecraftClient.getInstance().getSession().getUsername();
+			player = Minecraft.getInstance().getUser().getName();
 		} catch (Throwable ignored) {
 		}
 		return player + " Texture Pack";
@@ -138,7 +137,7 @@ public final class PackBuilder {
 				b = new Built(null, null, 0, String.valueOf(e.getMessage()));
 			}
 			Built result = b;
-			MinecraftClient.getInstance().execute(() -> done.accept(result));
+			Minecraft.getInstance().execute(() -> done.accept(result));
 		}, "Resource Pack Studio - Build");
 		t.setDaemon(true);
 		t.start();
@@ -530,9 +529,9 @@ public final class PackBuilder {
 			return null;
 		}
 		try {
-			var in = net.minecraft.client.MinecraftClient.getInstance().getDefaultResourcePack()
-				.open(net.minecraft.resource.ResourceType.CLIENT_RESOURCES,
-					net.minecraft.util.Identifier.ofVanilla(entry.substring(prefix.length())));
+			var in = net.minecraft.client.Minecraft.getInstance().getVanillaPackResources().fullResources()
+				.getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES,
+					net.minecraft.resources.Identifier.withDefaultNamespace(entry.substring(prefix.length())));
 			if (in == null) {
 				return null;
 			}
@@ -583,12 +582,12 @@ public final class PackBuilder {
 	 * @return false, wenn Minecraft das neue Pack nicht findet
 	 */
 	public static boolean enable(Path file) {
-		MinecraftClient client = MinecraftClient.getInstance();
-		ResourcePackManager m = client.getResourcePackManager();
-		m.scanPacks();
+		Minecraft client = Minecraft.getInstance();
+		PackRepository m = client.getResourcePackRepository();
+		m.reload();
 		String fileName = file.getFileName().toString();
 		String id = null;
-		for (ResourcePackProfile p : m.getProfiles()) {
+		for (Pack p : m.getAvailablePacks()) {
 			if (p.getId().startsWith("file/") && p.getId().endsWith(fileName)) {
 				id = p.getId();
 				break;
@@ -599,15 +598,15 @@ public final class PackBuilder {
 			return false;
 		}
 		List<String> keep = new ArrayList<>();
-		for (ResourcePackProfile p : m.getEnabledProfiles()) {
+		for (Pack p : m.getSelectedPacks()) {
 			if (!p.getId().startsWith("file/") || p.isRequired()) {
 				keep.add(p.getId());
 			}
 		}
 		// Zuletzt = ganz oben = hoechste Prioritaet.
 		keep.add(id);
-		m.setEnabledProfiles(keep);
-		client.options.refreshResourcePacks(m);
+		m.setSelected(keep);
+		client.options.updateResourcePacks(m);
 		return true;
 	}
 }
