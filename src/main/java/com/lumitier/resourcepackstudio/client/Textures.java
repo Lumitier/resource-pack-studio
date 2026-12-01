@@ -3,13 +3,7 @@ package com.lumitier.resourcepackstudio.client;
 import com.lumitier.resourcepackstudio.ResourcePackStudio;
 import com.lumitier.resourcepackstudio.scan.PackScanner;
 import com.lumitier.resourcepackstudio.scan.StudioItem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.resource.InputSupplier;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
-
+import com.mojang.blaze3d.platform.NativeImage;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -20,6 +14,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.IoSupplier;
 
 /**
  * Laedt Vorschaubilder - aus den Packs und aus Vanilla.
@@ -86,8 +85,8 @@ public final class Textures {
 		}
 		String modern = item.parts().get(part).modern();
 		start(slots, part, item, () -> {
-			InputSupplier<InputStream> in = MinecraftClient.getInstance().getDefaultResourcePack()
-				.open(ResourceType.CLIENT_RESOURCES, Identifier.ofVanilla("textures/" + modern + ".png"));
+			IoSupplier<InputStream> in = Minecraft.getInstance().getVanillaPackResources()
+				.getResource(PackType.CLIENT_RESOURCES, Identifier.withDefaultNamespace("textures/" + modern + ".png"));
 			if (in == null) {
 				return null;
 			}
@@ -185,7 +184,7 @@ public final class Textures {
 				ResourcePackStudio.LOGGER.debug("[Resource Pack Studio] Could not load preview {}#{}", key, part, e);
 			}
 			NativeImage done = img;
-			MinecraftClient.getInstance().execute(() -> register(slots, part, done, gen));
+			Minecraft.getInstance().execute(() -> register(slots, part, done, gen));
 		});
 	}
 
@@ -205,11 +204,11 @@ public final class Textures {
 			slots[part] = FAILED;
 			return;
 		}
-		Identifier id = Identifier.of(ResourcePackStudio.MOD_ID, "preview/" + (counter++));
+		Identifier id = Identifier.fromNamespaceAndPath(ResourcePackStudio.MOD_ID, "preview/" + (counter++));
 		int w = img.getWidth();
 		int h = img.getHeight();
-		MinecraftClient.getInstance().getTextureManager()
-			.registerTexture(id, new NativeImageBackedTexture(() -> "Resource Pack Studio preview", img));
+		Minecraft.getInstance().getTextureManager()
+			.register(id, new DynamicTexture(() -> "Resource Pack Studio preview", img));
 		slots[part] = new Tex(id, w, h);
 	}
 
@@ -226,7 +225,7 @@ public final class Textures {
 		}
 		LOADED.clear();
 		for (Identifier id : ids) {
-			MinecraftClient.getInstance().getTextureManager().destroyTexture(id);
+			Minecraft.getInstance().getTextureManager().release(id);
 		}
 	}
 }

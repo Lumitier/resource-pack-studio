@@ -15,23 +15,23 @@ import com.lumitier.resourcepackstudio.ResourcePackStudio;
 import com.lumitier.resourcepackstudio.scan.PackScanner;
 import com.lumitier.resourcepackstudio.scan.StudioItem;
 import com.lumitier.resourcepackstudio.scan.StudioItems;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.ScreenRect;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 /**
  * Das Studio: links die Items, rechts alle Texturen, die die Packs dafuer
@@ -197,7 +197,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private String dlgLine3 = "";
 
 	public StudioScreen(Screen parent) {
-		super(Text.translatable("resourcepackstudio.studio.title"));
+		super(Component.translatable("resourcepackstudio.studio.title"));
 		this.parent = parent;
 		this.selected = Math.max(0, indexOf(lastItem));
 	}
@@ -244,14 +244,14 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 
 		buildNames();
 		buildRows();
-		this.noMatchLabel = Text.translatable("resourcepackstudio.studio.no_match").getString();
-		this.vanillaLabel = Text.translatable("resourcepackstudio.studio.vanilla").getString();
-		this.emptyLabel = Text.translatable("resourcepackstudio.studio.empty").getString();
-		this.scanningLabel = Text.translatable("resourcepackstudio.studio.scanning").getString();
-		this.rescanLabel = Text.translatable("resourcepackstudio.studio.rescan").getString();
-		this.clearLabel = Text.translatable("resourcepackstudio.clear.button").getString();
-		this.failedLabel = Text.translatable("resourcepackstudio.studio.failed").getString();
-		this.sideTitle = Text.translatable("resourcepackstudio.studio.title").getString();
+		this.noMatchLabel = Component.translatable("resourcepackstudio.studio.no_match").getString();
+		this.vanillaLabel = Component.translatable("resourcepackstudio.studio.vanilla").getString();
+		this.emptyLabel = Component.translatable("resourcepackstudio.studio.empty").getString();
+		this.scanningLabel = Component.translatable("resourcepackstudio.studio.scanning").getString();
+		this.rescanLabel = Component.translatable("resourcepackstudio.studio.rescan").getString();
+		this.clearLabel = Component.translatable("resourcepackstudio.clear.button").getString();
+		this.failedLabel = Component.translatable("resourcepackstudio.studio.failed").getString();
+		this.sideTitle = Component.translatable("resourcepackstudio.studio.title").getString();
 
 		this.builtVersion = Integer.MIN_VALUE;
 		this.scroll = 0;
@@ -303,8 +303,8 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 				// sonst aus dem Schluessel ("heart/frozen" -> "Frozen").
 				String key = it.id().substring(StudioItems.HUD_ID.length());
 				String lang = "resourcepackstudio.hud." + key.replace('/', '.');
-				itemNames[i] = net.minecraft.client.resource.language.I18n.hasTranslation(lang)
-					? Text.translatable(lang).getString()
+				itemNames[i] = net.minecraft.client.resources.language.I18n.exists(lang)
+					? Component.translatable(lang).getString()
 					: prettyPath(key.substring(key.lastIndexOf('/') + 1));
 				itemKeys[i] = (itemNames[i] + " hud " + key.replace('/', ' ').replace('_', ' '))
 					.toLowerCase(Locale.ROOT);
@@ -331,7 +331,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			}
 			if (it.sky()) {
 				String dim = it.id().substring(StudioItems.SKY_ID.length());
-				itemNames[i] = Text.translatable("resourcepackstudio.sky." + dim).getString();
+				itemNames[i] = Component.translatable("resourcepackstudio.sky." + dim).getString();
 				itemKeys[i] = (itemNames[i] + " sky skybox himmel " + dim).toLowerCase(Locale.ROOT);
 				continue;
 			}
@@ -346,8 +346,8 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			// Getragene Ruestung heisst wie ihr Item ("worn:diamond_helmet" -> Diamond Helmet).
 			String itemId = it.id().startsWith(StudioItems.WORN_ID)
 				? it.id().substring(StudioItems.WORN_ID.length()) : it.id();
-			String key = Registries.ITEM.get(Identifier.ofVanilla(itemId)).getTranslationKey();
-			itemNames[i] = Text.translatable(key).getString();
+			String key = BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(itemId)).getDescriptionId();
+			itemNames[i] = Component.translatable(key).getString();
 			// Name UND Kennung: "gold" findet so auch "Golden Sword".
 			itemKeys[i] = (itemNames[i] + " " + it.id().replace('_', ' ')).toLowerCase(Locale.ROOT);
 		}
@@ -527,19 +527,19 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			}
 		}
 		if (!mineHits.isEmpty() || q.isEmpty()) {
-			labels.add(Text.translatable(CAT_KEYS[CAT_MINE]).getString());
+			labels.add(Component.translatable(CAT_KEYS[CAT_MINE]).getString());
 			counts.add(Integer.toString(mineHits.size()));
 			idx.add(CAT_ROW - CAT_MINE);
 			if (isOpen(CAT_MINE)) {
 				if (mine.isEmpty()) {
-					labels.add(Text.translatable("resourcepackstudio.mine.empty").getString());
+					labels.add(Component.translatable("resourcepackstudio.mine.empty").getString());
 					counts.add(null);
 					idx.add(-1);
 				}
 				for (int k : mineHits) {
 					PackScanner.Pack pk = mine.get(k);
 					labels.add(pk.name());
-					counts.add(pk.zip() ? ".zip" : Text.translatable("resourcepackstudio.format.folder").getString());
+					counts.add(pk.zip() ? ".zip" : Component.translatable("resourcepackstudio.format.folder").getString());
 					idx.add(PACK_ROW - k);
 				}
 			}
@@ -556,7 +556,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			if (hits.isEmpty() && !q.isEmpty()) {
 				continue;
 			}
-			labels.add(Text.translatable(CAT_KEYS[cat]).getString());
+			labels.add(Component.translatable(CAT_KEYS[cat]).getString());
 			counts.add(Integer.toString(hits.size()));
 			idx.add(CAT_ROW - cat);
 			if (q.isEmpty()) {
@@ -573,15 +573,15 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 				if (cat != CAT_BLOCKS && cat != CAT_SKIES && cat != CAT_PARTICLES && !it.group().equals(group)) {
 					group = it.group();
 					labels.add(cat == CAT_HUD
-						? Text.translatable("resourcepackstudio.hud.group."
+						? Component.translatable("resourcepackstudio.hud.group."
 							+ group.substring(StudioItems.HUD_GROUP.length())).getString()
 						: cat == CAT_SOUNDS
 						? folderLabel(group.substring(StudioItems.SOUND_GROUP.length()))
 						: cat == CAT_TEXTURES
 						? folderLabel(group.substring(StudioItems.TEX_GROUP.length()).replace('_', ' '))
 						: cat == CAT_WORN
-						? Text.translatable("resourcepackstudio.worn." + group.substring(StudioItems.WORN.length() + 1)).getString()
-						: Text.translatable("resourcepackstudio.studio.group." + group).getString());
+						? Component.translatable("resourcepackstudio.worn." + group.substring(StudioItems.WORN.length() + 1)).getString()
+						: Component.translatable("resourcepackstudio.studio.group." + group).getString());
 					counts.add(null);
 					idx.add(-1);
 				}
@@ -672,68 +672,68 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		PackScanner.Result r = StudioIndex.result();
 		int packs = r == null ? 0 : r.packs().size();
 		this.sideSub = editing != null
-			? Text.translatable("resourcepackstudio.open.editing", editing.name()).getString()
-			: Text.translatable("resourcepackstudio.studio.summary",
+			? Component.translatable("resourcepackstudio.open.editing", editing.name()).getString()
+			: Component.translatable("resourcepackstudio.studio.summary",
 				packs, StudioIndex.selectionCount()).getString();
-		this.createLabel = Text.translatable(editing != null
+		this.createLabel = Component.translatable(editing != null
 			? "resourcepackstudio.mine.save_changes" : "resourcepackstudio.create.button").getString();
 
 		StudioItem cur = items.get(selected);
 		this.headerTitle = cur.sound() ? cur.id().substring(StudioItems.SOUND_ID.length()) : itemNames[selected];
 		int n = variants.length > selected ? variants[selected].size() : 0;
 		String key = cur.sound() ? "resourcepackstudio.studio.count.sound" : "resourcepackstudio.studio.count";
-		this.headerCount = Text.translatable(key + (n == 1 ? ".one" : ".many"), n).getString();
+		this.headerCount = Component.translatable(key + (n == 1 ? ".one" : ".many"), n).getString();
 		PackScanner.Variant ch = StudioIndex.selected(cur);
 		String picked = ch == null
-			? (editing != null ? Text.translatable("resourcepackstudio.studio.not_in_pack").getString() : vanillaLabel)
+			? (editing != null ? Component.translatable("resourcepackstudio.studio.not_in_pack").getString() : vanillaLabel)
 			: StudioIndex.isVanilla(ch) ? vanillaLabel : ch.pack().name();
 		int versions = n + 1;
-		String vc = Text.translatable("resourcepackstudio.studio.versions" + (versions == 1 ? ".one" : ".many"), versions).getString();
-		this.headerSub = vc + "   \u00b7   " + Text.translatable("resourcepackstudio.studio.picked", picked).getString();
+		String vc = Component.translatable("resourcepackstudio.studio.versions" + (versions == 1 ? ".one" : ".many"), versions).getString();
+		this.headerSub = vc + "   \u00b7   " + Component.translatable("resourcepackstudio.studio.picked", picked).getString();
 
 		// Karte 0 ist Vanilla, danach die Packs.
 		int tw = colW - CARD_PAD * 2;
 		List<PackScanner.Variant> vs = variants.length > selected ? variants[selected] : List.of();
 		this.cardNames = new String[vs.size() + 1];
 		this.cardFrom = new String[vs.size() + 1];
-		cardNames[0] = Ui.fitSmall(this.textRenderer, vanillaLabel, tw);
+		cardNames[0] = Ui.fitSmall(this.font, vanillaLabel, tw);
 		cardFrom[0] = "Minecraft";
 		java.nio.file.Path drawings = EditorScreen.drawingsPack();
 		for (int i = 0; i < vs.size(); i++) {
 			PackScanner.Pack pk = vs.get(i).pack();
-			cardNames[i + 1] = Ui.fitSmall(this.textRenderer, pk.name(), tw);
+			cardNames[i + 1] = Ui.fitSmall(this.font, pk.name(), tw);
 			String from;
 			if (pk.path().equals(drawings)) {
-				from = Text.translatable("resourcepackstudio.studio.from_drawings").getString();
+				from = Component.translatable("resourcepackstudio.studio.from_drawings").getString();
 			} else if (pk.own()) {
-				from = Text.translatable("resourcepackstudio.studio.from_own").getString();
+				from = Component.translatable("resourcepackstudio.studio.from_own").getString();
 			} else if (pk.source().contains("/")) {
 				from = pk.source().substring(pk.source().lastIndexOf('/') + 1);
 			} else {
-				from = pk.zip() ? ".zip" : Text.translatable("resourcepackstudio.format.folder").getString();
+				from = pk.zip() ? ".zip" : Component.translatable("resourcepackstudio.format.folder").getString();
 			}
-			cardFrom[i + 1] = Ui.fitSmall(this.textRenderer, from, tw);
+			cardFrom[i + 1] = Ui.fitSmall(this.font, from, tw);
 		}
 	}
 
 	@Override
-	public boolean shouldPause() {
+	public boolean isPauseScreen() {
 		return false;
 	}
 
 	@Override
-	public void close() {
+	public void onClose() {
 		// Mit Bewegung zurueck - siehe ScaledScreen.closeAnimated.
 		closeAnimated(() -> {
-			if (this.client != null) {
-				this.client.setScreen(this.parent);
+			if (this.minecraft != null) {
+				this.minecraft.setScreen(this.parent);
 			}
 		});
 	}
 
 	/** Eine PNG aufs Fenster gezogen: im Namens-Dialog wird sie das Pack-Icon. */
 	@Override
-	public void onFilesDropped(List<java.nio.file.Path> paths) {
+	public void onFilesDrop(List<java.nio.file.Path> paths) {
 		if (dialog == Dialog.NAME && !paths.isEmpty()) {
 			setIconMsg(icon.set(paths.get(0)));
 		}
@@ -753,7 +753,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	// ------------------------------------------------------------------
 
 	@Override
-	protected void renderScaled(DrawContext ctx, int mouseX, int mouseY, float delta) {
+	protected void renderScaled(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
 		// Reihenfolge wie im Hub - Bildschirmkopie ZUERST, sonst bricht das
 		// Glas sich selbst.
 		Backdrop.capture();
@@ -777,7 +777,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			// Auch beim Wechsel zwischen Dialogen (Name, Arbeitet, Fertig) -
 			// so sieht man, dass sich etwas getan hat.
 			float t = Anim.easeOut(Anim.progress(dialogAt, Anim.PAGE_MS));
-			var pose = ctx.getMatrices();
+			var pose = ctx.pose();
 			pose.pushMatrix();
 			if (t < 1.0F) {
 				float k = 0.95F + 0.05F * t;
@@ -818,15 +818,15 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	// Pack erstellen
 	// ------------------------------------------------------------------
 
-	private void renderCreateButton(DrawContext ctx, int mouseX, int mouseY) {
+	private void renderCreateButton(GuiGraphics ctx, int mouseX, int mouseY) {
 		boolean any = StudioIndex.selectionCount() > 0;
 		boolean hover = any && Draw.inside(mouseX, mouseY, createX, createY, createW, BTN_H);
 		Draw.hLine(ctx, sx + Metrics.PAD, createY - 5, sw - Metrics.PAD * 2, Theme.DIVIDER);
 		int fill = !any ? Theme.FIELD : (hover ? hoverOf(Theme.TOGGLE_ON) : Theme.TOGGLE_ON);
 		Surface.row(ctx, createX, createY, createW, BTN_H, fill);
-		Ui.drawCenteredIn(ctx, this.textRenderer,
-			Ui.bold(Ui.fitBold(this.textRenderer, createLabel, createW - 12)),
-			createX + (createW - Math.min(Ui.widthBold(this.textRenderer, createLabel), createW - 12)) / 2,
+		Ui.drawCenteredIn(ctx, this.font,
+			Ui.bold(Ui.fitBold(this.font, createLabel, createW - 12)),
+			createX + (createW - Math.min(Ui.widthBold(this.font, createLabel), createW - 12)) / 2,
 			createY, BTN_H, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, any ? 0xFFFFFFFF : Theme.TEXT_FAINT);
 	}
 
@@ -852,28 +852,28 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		if (editing != null) {
 			asFolder = !editing.zip();
 		}
-		this.formatLabel = Text.translatable("resourcepackstudio.format.label").getString();
-		this.zipLabel = Text.translatable("resourcepackstudio.format.zip").getString();
-		this.folderLabel = Text.translatable("resourcepackstudio.format.folder").getString();
+		this.formatLabel = Component.translatable("resourcepackstudio.format.label").getString();
+		this.zipLabel = Component.translatable("resourcepackstudio.format.zip").getString();
+		this.folderLabel = Component.translatable("resourcepackstudio.format.folder").getString();
 		this.dialog = Dialog.NAME;
-		this.dlgTitle = Text.translatable("resourcepackstudio.create.title").getString();
-		this.dlgLine1 = Text.translatable("resourcepackstudio.create.name").getString();
+		this.dlgTitle = Component.translatable("resourcepackstudio.create.title").getString();
+		this.dlgLine1 = Component.translatable("resourcepackstudio.create.name").getString();
 		int n = StudioIndex.selectionCount();
-		this.dlgLine2 = Text.translatable(n == 1 ? "resourcepackstudio.create.count.one"
+		this.dlgLine2 = Component.translatable(n == 1 ? "resourcepackstudio.create.count.one"
 			: "resourcepackstudio.create.count.many", n).getString();
 		this.dlgLine3 = "";
-		this.okLabel = Text.translatable("resourcepackstudio.create.create").getString();
-		this.noLabel = Text.translatable("resourcepackstudio.create.cancel").getString();
-		this.iconLabel = Text.translatable("resourcepackstudio.icon.label").getString();
-		this.chooseLabel = Text.translatable("resourcepackstudio.icon.choose").getString();
-		this.removeLabel = Text.translatable("resourcepackstudio.icon.remove").getString();
+		this.okLabel = Component.translatable("resourcepackstudio.create.create").getString();
+		this.noLabel = Component.translatable("resourcepackstudio.create.cancel").getString();
+		this.iconLabel = Component.translatable("resourcepackstudio.icon.label").getString();
+		this.chooseLabel = Component.translatable("resourcepackstudio.icon.choose").getString();
+		this.removeLabel = Component.translatable("resourcepackstudio.icon.remove").getString();
 		setIconMsg(null);
 	}
 
 	/** null: normaler Hinweis. Sonst Uebersetzungsschluessel eines Fehlers. */
 	private void setIconMsg(String errorKey) {
 		this.iconMsgWarn = errorKey != null;
-		this.iconMsg = Text.translatable(errorKey != null ? errorKey : "resourcepackstudio.icon.hint").getString();
+		this.iconMsg = Component.translatable(errorKey != null ? errorKey : "resourcepackstudio.icon.hint").getString();
 	}
 
 	private void onIconPicked(String errorKey) {
@@ -883,30 +883,30 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private void openClearDialog() {
 		int n = StudioIndex.selectionCount();
 		this.dialog = Dialog.CLEAR;
-		this.dlgTitle = Text.translatable("resourcepackstudio.clear.title").getString();
+		this.dlgTitle = Component.translatable("resourcepackstudio.clear.title").getString();
 		this.dlgLine1 = "";
-		this.dlgLine2 = Text.translatable(n == 1 ? "resourcepackstudio.clear.desc.one"
+		this.dlgLine2 = Component.translatable(n == 1 ? "resourcepackstudio.clear.desc.one"
 			: "resourcepackstudio.clear.desc.many", n).getString();
 		this.dlgLine3 = "";
-		this.okLabel = Text.translatable("resourcepackstudio.clear.confirm").getString();
-		this.noLabel = Text.translatable("resourcepackstudio.create.cancel").getString();
+		this.okLabel = Component.translatable("resourcepackstudio.clear.confirm").getString();
+		this.noLabel = Component.translatable("resourcepackstudio.create.cancel").getString();
 	}
 
 	/** Dialog: eigenes Pack zum Bearbeiten waehlen. */
 	private void openOpenDialog() {
 		this.openPacks = StudioIndex.ownPacks();
 		this.dialog = Dialog.OPEN;
-		this.dlgTitle = Text.translatable("resourcepackstudio.open.title").getString();
+		this.dlgTitle = Component.translatable("resourcepackstudio.open.title").getString();
 		this.dlgLine1 = "";
-		this.dlgLine2 = Text.translatable("resourcepackstudio.open.desc").getString();
+		this.dlgLine2 = Component.translatable("resourcepackstudio.open.desc").getString();
 		this.dlgLine3 = "";
 		this.okLabel = "";
-		this.noLabel = Text.translatable("resourcepackstudio.create.cancel").getString();
+		this.noLabel = Component.translatable("resourcepackstudio.create.cancel").getString();
 	}
 
 	private void startBuild() {
 		this.dialog = Dialog.WORKING;
-		this.dlgTitle = Text.translatable("resourcepackstudio.create.working").getString();
+		this.dlgTitle = Component.translatable("resourcepackstudio.create.working").getString();
 		this.dlgLine1 = "";
 		this.dlgLine2 = "";
 		this.dlgLine3 = "";
@@ -916,10 +916,10 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		// Deshalb: kurz abschalten, Minecraft laedt neu und gibt die Datei
 		// frei, dann bauen, danach an derselben Stelle wieder einschalten.
 		this.reenableAt = -1;
-		if (editing != null && PackBuilder.replaces(name, editing) && this.client != null) {
-			var m = this.client.getResourcePackManager();
+		if (editing != null && PackBuilder.replaces(name, editing) && this.minecraft != null) {
+			var m = this.minecraft.getResourcePackRepository();
 			String fileName = editing.path().getFileName().toString();
-			List<String> ids = new ArrayList<>(m.getEnabledIds());
+			List<String> ids = new ArrayList<>(m.getSelectedIds());
 			for (int i = 0; i < ids.size(); i++) {
 				if (ids.get(i).startsWith("file/") && ids.get(i).endsWith(fileName)) {
 					this.reenableAt = i;
@@ -928,10 +928,10 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 				}
 			}
 			if (reenableAt >= 0) {
-				m.setEnabledProfiles(ids);
+				m.setSelected(ids);
 				PackScanner.Pack replace = editing;
-				var client = this.client;
-				client.reloadResources().thenRun(() -> client.execute(() ->
+				var client = this.minecraft;
+				client.reloadResourcePacks().thenRun(() -> client.execute(() ->
 					PackBuilder.build(name, icon.path(), asFolder, replace, this::onBuilt)));
 				return;
 			}
@@ -944,31 +944,31 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 
 	/** Das gebaute Pack dort einschalten, wo das alte war, und Minecraft neu laden lassen. */
 	private void reenable(java.nio.file.Path file) {
-		if (reenableAt < 0 || this.client == null || file == null) {
+		if (reenableAt < 0 || this.minecraft == null || file == null) {
 			return;
 		}
-		var m = this.client.getResourcePackManager();
-		m.scanPacks();
+		var m = this.minecraft.getResourcePackRepository();
+		m.reload();
 		String fileName = file.getFileName().toString();
 		String id = null;
-		for (var p : m.getProfiles()) {
+		for (var p : m.getAvailablePacks()) {
 			if (p.getId().startsWith("file/") && p.getId().endsWith(fileName)) {
 				id = p.getId();
 				break;
 			}
 		}
 		if (id != null) {
-			List<String> ids = new ArrayList<>(m.getEnabledIds());
+			List<String> ids = new ArrayList<>(m.getSelectedIds());
 			ids.remove(id);
 			ids.add(Math.min(reenableAt, ids.size()), id);
-			m.setEnabledProfiles(ids);
+			m.setSelected(ids);
 			// refreshResourcePacks laedt nur neu, wenn sich die Liste in den
 			// Optionen aendert. Dort stand das Pack aber nie heraus - also
 			// in dem Fall selbst neu laden.
-			List<String> before = new ArrayList<>(this.client.options.resourcePacks);
-			this.client.options.refreshResourcePacks(m);
-			if (before.equals(this.client.options.resourcePacks)) {
-				this.client.reloadResources();
+			List<String> before = new ArrayList<>(this.minecraft.options.resourcePacks);
+			this.minecraft.options.updateResourcePacks(m);
+			if (before.equals(this.minecraft.options.resourcePacks)) {
+				this.minecraft.reloadResourcePacks();
 			}
 		}
 		reenableAt = -1;
@@ -990,13 +990,13 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			StudioIndex.rescan();
 			refreshLabels();
 			this.dialog = Dialog.DONE;
-			this.dlgTitle = Text.translatable("resourcepackstudio.mine.saved_title").getString();
+			this.dlgTitle = Component.translatable("resourcepackstudio.mine.saved_title").getString();
 			this.dlgLine1 = b.name();
-			this.dlgLine2 = Text.translatable("resourcepackstudio.create.saved",
+			this.dlgLine2 = Component.translatable("resourcepackstudio.create.saved",
 				b.textures(), b.file().getFileName().toString()).getString();
 			this.dlgLine3 = "";
 			this.okLabel = "";
-			this.noLabel = Text.translatable("resourcepackstudio.mine.ok").getString();
+			this.noLabel = Component.translatable("resourcepackstudio.mine.ok").getString();
 			return;
 		}
 		savingExisting = false;
@@ -1012,31 +1012,31 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			StudioIndex.rescan();
 			refreshLabels();
 			this.dialog = Dialog.DONE;
-			this.dlgTitle = Text.translatable("resourcepackstudio.create.done").getString();
+			this.dlgTitle = Component.translatable("resourcepackstudio.create.done").getString();
 			this.dlgLine1 = b.name();
-			this.dlgLine2 = Text.translatable("resourcepackstudio.create.saved",
+			this.dlgLine2 = Component.translatable("resourcepackstudio.create.saved",
 				b.textures(), b.file().getFileName().toString()).getString();
-			this.dlgLine3 = Text.translatable("resourcepackstudio.create.enable.desc").getString();
-			this.okLabel = Text.translatable("resourcepackstudio.create.enable").getString();
-			this.noLabel = Text.translatable("resourcepackstudio.create.close").getString();
+			this.dlgLine3 = Component.translatable("resourcepackstudio.create.enable.desc").getString();
+			this.okLabel = Component.translatable("resourcepackstudio.create.enable").getString();
+			this.noLabel = Component.translatable("resourcepackstudio.create.close").getString();
 		} else {
 			this.dialog = Dialog.ERROR;
-			this.dlgTitle = Text.translatable("resourcepackstudio.create.failed").getString();
+			this.dlgTitle = Component.translatable("resourcepackstudio.create.failed").getString();
 			this.dlgLine1 = b.error();
-			this.dlgLine2 = Text.translatable("resourcepackstudio.studio.failed").getString();
+			this.dlgLine2 = Component.translatable("resourcepackstudio.studio.failed").getString();
 			this.dlgLine3 = "";
 			this.okLabel = "";
-			this.noLabel = Text.translatable("resourcepackstudio.create.close").getString();
+			this.noLabel = Component.translatable("resourcepackstudio.create.close").getString();
 		}
 	}
 
 	/** Ein Knopf einer Zweier-Wahl: gewaehlt blau mit weisser Schrift, sonst wie ein Feld. */
-	private void segment(DrawContext ctx, int x, int y, int w, String label, boolean on, int mouseX, int mouseY) {
+	private void segment(GuiGraphics ctx, int x, int y, int w, String label, boolean on, int mouseX, int mouseY) {
 		boolean hov = Draw.inside(mouseX, mouseY, x, y, w, BTN_H);
 		int fill = on ? Theme.TOGGLE_ON : (hov ? Theme.FIELD_HOVER : Theme.FIELD);
 		Surface.row(ctx, x, y, w, BTN_H, fill);
-		int tw = Ui.width(this.textRenderer, label);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(label), x + (w - tw) / 2, y, BTN_H,
+		int tw = Ui.width(this.font, label);
+		Ui.drawCenteredIn(ctx, this.font, Ui.text(label), x + (w - tw) / 2, y, BTN_H,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, on ? 0xFFFFFFFF : Theme.TEXT);
 	}
 
@@ -1045,7 +1045,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	 * und ein heller Punkt laeuft immer im Kreis, damit man auch bei
 	 * langsamen Dateien sieht, dass noch etwas passiert.
 	 */
-	private static void drawRing(DrawContext ctx, int cx, int cy, int r, float fraction) {
+	private static void drawRing(GuiGraphics ctx, int cx, int cy, int r, float fraction) {
 		int n = 32;
 		int lit = Math.round(fraction * n);
 		int spin = (int) ((Anim.now() / 60L) % n);
@@ -1061,10 +1061,10 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		}
 	}
 
-	private void renderDialog(DrawContext ctx, int mouseX, int mouseY) {
+	private void renderDialog(GuiGraphics ctx, int mouseX, int mouseY) {
 		// Neue Ebene: Sonst laege die Schrift der Seite darunter UEBER der
 		// Dialogflaeche - Minecraft zeichnet Text einer Ebene zuletzt.
-		ctx.createNewRootLayer();
+		ctx.nextStratum();
 
 		int pad = 14;
 		this.dlgW = Math.min(300, this.width - 40);
@@ -1102,24 +1102,24 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		int x = dlgX + pad;
 		int w = dlgW - pad * 2;
 		int y = dlgY + pad;
-		Ui.drawTop(ctx, this.textRenderer, Ui.title(Ui.fit(this.textRenderer, dlgTitle, w)),
+		Ui.drawTop(ctx, this.font, Ui.title(Ui.fit(this.font, dlgTitle, w)),
 			x, y, Ui.TOP_TITLE, Theme.TEXT);
 		y += Ui.TITLE_H + Ui.TITLE_D + 12;
 
 		if (dialog == Dialog.NAME) {
-			Ui.drawTop(ctx, this.textRenderer, Ui.small(dlgLine1), x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
+			Ui.drawTop(ctx, this.font, Ui.small(dlgLine1), x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
 			y += labelH;
-			nameField.render(ctx, this.textRenderer, x, y, w, BTN_H, Theme.DIVIDER, Theme.FIELD, Theme.TEXT, Theme.TEXT_FAINT);
+			nameField.render(ctx, this.font, x, y, w, BTN_H, Theme.DIVIDER, Theme.FIELD, Theme.TEXT, Theme.TEXT_FAINT);
 			y += BTN_H + 12;
 
 			// Pack-Icon: Feld links, rechts "Bild waehlen" (+ "Entfernen") und
 			// darunter der Hinweis bzw. Fehler.
-			Ui.drawTop(ctx, this.textRenderer, Ui.small(iconLabel), x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
+			Ui.drawTop(ctx, this.font, Ui.small(iconLabel), x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
 			y += labelH;
 			Surface.row(ctx, x - 1, y - 1, ICON_BOX + 2, ICON_BOX + 2, Theme.DIVIDER);
 			Surface.row(ctx, x, y, ICON_BOX, ICON_BOX, Theme.FIELD);
 			if (icon.texture() != null) {
-				ctx.drawTexture(RenderPipelines.GUI_TEXTURED, icon.texture(), x + 2, y + 2, 0.0F, 0.0F,
+				ctx.blit(RenderPipelines.GUI_TEXTURED, icon.texture(), x + 2, y + 2, 0.0F, 0.0F,
 					ICON_BOX - 4, ICON_BOX - 4, ICON_BOX - 4, ICON_BOX - 4);
 			} else {
 				// Leeres Feld: ein "+" statt einer weissen Flaeche.
@@ -1130,50 +1130,50 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			int rx = x + ICON_BOX + 10;
 			this.chooseX = rx;
 			this.chooseY = y;
-			this.chooseW = Ui.width(this.textRenderer, chooseLabel) + 24;
+			this.chooseW = Ui.width(this.font, chooseLabel) + 24;
 			boolean ch = !icon.choosing() && Draw.inside(mouseX, mouseY, chooseX, chooseY, chooseW, BTN_H);
 			Surface.row(ctx, chooseX, chooseY, chooseW, BTN_H, ch ? Theme.FIELD_HOVER : Theme.FIELD);
-			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(chooseLabel), chooseX + 12, chooseY, BTN_H,
+			Ui.drawCenteredIn(ctx, this.font, Ui.text(chooseLabel), chooseX + 12, chooseY, BTN_H,
 				Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, icon.choosing() ? Theme.TEXT_FAINT : Theme.TEXT);
 			if (icon.path() != null) {
 				this.removeX = chooseX + chooseW + 6;
-				this.removeW = Ui.width(this.textRenderer, removeLabel) + 24;
+				this.removeW = Ui.width(this.font, removeLabel) + 24;
 				boolean rh = Draw.inside(mouseX, mouseY, removeX, chooseY, removeW, BTN_H);
 				Surface.row(ctx, removeX, chooseY, removeW, BTN_H, rh ? Theme.FIELD_HOVER : Theme.FIELD);
-				Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(removeLabel), removeX + 12, chooseY, BTN_H,
+				Ui.drawCenteredIn(ctx, this.font, Ui.text(removeLabel), removeX + 12, chooseY, BTN_H,
 					Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT);
 			} else {
 				this.removeW = 0;
 			}
-			Ui.drawTop(ctx, this.textRenderer,
-				Ui.small(Ui.fitSmall(this.textRenderer, iconMsg, x + w - rx)),
+			Ui.drawTop(ctx, this.font,
+				Ui.small(Ui.fitSmall(this.font, iconMsg, x + w - rx)),
 				rx, y + BTN_H + 3, Ui.TOP_SMALL, iconMsgWarn ? Theme.WARN : Theme.TEXT_FAINT);
 			y += iconRowH + 12;
 
 			// Speichern als: zwei Knoepfe nebeneinander, der gewaehlte blau.
 			// Rechts daneben, ob das bearbeitete Pack ersetzt wird.
-			Ui.drawTop(ctx, this.textRenderer, Ui.small(formatLabel), x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
+			Ui.drawTop(ctx, this.font, Ui.small(formatLabel), x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
 			y += labelH;
 			this.formatY = y;
-			this.formatW = Math.max(Ui.width(this.textRenderer, zipLabel), Ui.width(this.textRenderer, folderLabel)) + 24;
+			this.formatW = Math.max(Ui.width(this.font, zipLabel), Ui.width(this.font, folderLabel)) + 24;
 			this.zipX = x;
 			this.folderX = x + formatW + 4;
 			segment(ctx, zipX, y, formatW, zipLabel, !asFolder, mouseX, mouseY);
 			segment(ctx, folderX, y, formatW, folderLabel, asFolder, mouseX, mouseY);
 			if (PackBuilder.replaces(nameField.effective(), editing)) {
 				int hx = folderX + formatW + 10;
-				Ui.drawCenteredIn(ctx, this.textRenderer,
-					Ui.small(Ui.fitSmall(this.textRenderer,
-						Text.translatable("resourcepackstudio.open.replaces").getString(), x + w - hx)),
+				Ui.drawCenteredIn(ctx, this.font,
+					Ui.small(Ui.fitSmall(this.font,
+						Component.translatable("resourcepackstudio.open.replaces").getString(), x + w - hx)),
 					hx, y, BTN_H, Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
 			}
 		} else if (dialog == Dialog.OPEN) {
-			Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, dlgLine2, w)),
+			Ui.drawTop(ctx, this.font, Ui.small(Ui.fitSmall(this.font, dlgLine2, w)),
 				x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
 			y += Ui.advance(Ui.SMALL_H, Ui.SMALL_D, 8);
 			this.openListY = y;
 			if (openPacks.isEmpty()) {
-				Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(emptyLabel), x, y, openRowH,
+				Ui.drawCenteredIn(ctx, this.font, Ui.small(emptyLabel), x, y, openRowH,
 					Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
 			}
 			for (int i = 0; i < Math.min(OPEN_MAX, openPacks.size()); i++) {
@@ -1183,31 +1183,31 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 				if (rh) {
 					Surface.row(ctx, x - 4, ry, w + 8, openRowH, Theme.FIELD_HOVER);
 				}
-				String kind = Text.translatable(pk.zip() ? "resourcepackstudio.format.zip"
+				String kind = Component.translatable(pk.zip() ? "resourcepackstudio.format.zip"
 					: "resourcepackstudio.format.folder").getString();
-				int kw = Ui.widthSmall(this.textRenderer, kind);
-				Ui.drawCenteredIn(ctx, this.textRenderer,
-					Ui.text(Ui.fit(this.textRenderer, pk.name(), w - kw - 12)), x, ry, openRowH,
+				int kw = Ui.widthSmall(this.font, kind);
+				Ui.drawCenteredIn(ctx, this.font,
+					Ui.text(Ui.fit(this.font, pk.name(), w - kw - 12)), x, ry, openRowH,
 					Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT);
-				Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(kind), x + w - kw, ry, openRowH,
+				Ui.drawCenteredIn(ctx, this.font, Ui.small(kind), x + w - kw, ry, openRowH,
 					Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
 			}
 		} else {
 			if (!dlgLine1.isEmpty()) {
-				Ui.drawTop(ctx, this.textRenderer, Ui.bold(Ui.fitBold(this.textRenderer, dlgLine1, w)),
+				Ui.drawTop(ctx, this.font, Ui.bold(Ui.fitBold(this.font, dlgLine1, w)),
 					x, y, Ui.TOP_BODY, dialog == Dialog.ERROR ? Theme.WARN : Theme.TEXT);
 				y += lineH;
 			}
 			if (!dlgLine2.isEmpty()) {
-				Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, dlgLine2, w)),
+				Ui.drawTop(ctx, this.font, Ui.small(Ui.fitSmall(this.font, dlgLine2, w)),
 					x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
 				y += Ui.advance(Ui.SMALL_H, Ui.SMALL_D, 6);
 			}
 			if (!dlgLine3.isEmpty()) {
 				// Zwei Zeilen Platz: Hinweis, was "Enable pack now" tut.
-				List<String> lines = Ui.wrap(this.textRenderer, dlgLine3, w);
+				List<String> lines = Ui.wrap(this.font, dlgLine3, w);
 				for (int i = 0; i < Math.min(2, lines.size()); i++) {
-					Ui.drawTop(ctx, this.textRenderer, Ui.small(lines.get(i)), x, y, Ui.TOP_SMALL, Theme.TEXT_FAINT);
+					Ui.drawTop(ctx, this.font, Ui.small(lines.get(i)), x, y, Ui.TOP_SMALL, Theme.TEXT_FAINT);
 					y += Ui.advance(Ui.SMALL_H, Ui.SMALL_D, 6);
 				}
 			}
@@ -1222,8 +1222,8 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 				total > 0 ? done / (float) total : 0.0F);
 			y += RING + 10;
 			String count = done + " / " + total;
-			int tw = Ui.widthSmall(this.textRenderer, count);
-			Ui.drawTop(ctx, this.textRenderer, Ui.small(count), dlgX + (dlgW - tw) / 2, y,
+			int tw = Ui.widthSmall(this.font, count);
+			Ui.drawTop(ctx, this.font, Ui.small(count), dlgX + (dlgW - tw) / 2, y,
 				Ui.TOP_SMALL, Theme.TEXT_MUTED);
 			okW = noW = 0;
 			return;
@@ -1234,7 +1234,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		int by = dlgY + dlgH - pad - BTN_H;
 		int right = dlgX + dlgW - pad;
 		if (!okLabel.isEmpty()) {
-			this.okW = Ui.widthBold(this.textRenderer, okLabel) + 24;
+			this.okW = Ui.widthBold(this.font, okLabel) + 24;
 			this.okX = right - okW;
 			this.okY = by;
 			boolean hov = Draw.inside(mouseX, mouseY, okX, okY, okW, BTN_H);
@@ -1243,23 +1243,23 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 				? (hov ? hoverOf(Theme.WARN) : Theme.WARN)
 				: (hov ? hoverOf(Theme.TOGGLE_ON) : Theme.TOGGLE_ON);
 			Surface.row(ctx, okX, okY, okW, BTN_H, fill);
-			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.bold(okLabel), okX + 12, okY, BTN_H,
+			Ui.drawCenteredIn(ctx, this.font, Ui.bold(okLabel), okX + 12, okY, BTN_H,
 				Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, 0xFFFFFFFF);
 			right = okX - 8;
 		} else {
 			this.okW = 0;
 		}
-		this.noW = Ui.width(this.textRenderer, noLabel) + 24;
+		this.noW = Ui.width(this.font, noLabel) + 24;
 		this.noX = right - noW;
 		this.noY = by;
 		boolean hov = Draw.inside(mouseX, mouseY, noX, noY, noW, BTN_H);
 		Surface.row(ctx, noX, noY, noW, BTN_H, hov ? Theme.FIELD_HOVER : Theme.FIELD);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(noLabel), noX + 12, noY, BTN_H,
+		Ui.drawCenteredIn(ctx, this.font, Ui.text(noLabel), noX + 12, noY, BTN_H,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT);
 
 		if (dialog == Dialog.NAME && !dlgLine2.isEmpty()) {
-			Ui.drawCenteredIn(ctx, this.textRenderer,
-				Ui.small(Ui.fitSmall(this.textRenderer, dlgLine2, noX - 10 - x)), x, by, BTN_H,
+			Ui.drawCenteredIn(ctx, this.font,
+				Ui.small(Ui.fitSmall(this.font, dlgLine2, noX - 10 - x)), x, by, BTN_H,
 				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
 		}
 	}
@@ -1324,19 +1324,19 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	/** Wie im Hub: im Hauptmenue hat Vanilla schon geblurrt, in der Welt nicht. */
-	private void maybeBlur(DrawContext ctx) {
-		if (this.client == null || this.client.world == null) {
+	private void maybeBlur(GuiGraphics ctx) {
+		if (this.minecraft == null || this.minecraft.level == null) {
 			return;
 		}
 		try {
-			ctx.applyBlur();
+			ctx.blurBeforeThisStratum();
 		} catch (IllegalStateException ignored) {
 		}
 	}
 
 	private int lastMouseX, lastMouseY;
 
-	private void renderSidebar(DrawContext ctx, int mouseX, int mouseY) {
+	private void renderSidebar(GuiGraphics ctx, int mouseX, int mouseY) {
 		this.lastMouseX = mouseX;
 		this.lastMouseY = mouseY;
 		this.sideTip = null;
@@ -1344,11 +1344,11 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		int w = sw - Metrics.PAD * 2;
 		int y = sy + Metrics.PAD;
 
-		Ui.drawTop(ctx, this.textRenderer, Ui.bold(Ui.fitBold(this.textRenderer, sideTitle, w)),
+		Ui.drawTop(ctx, this.font, Ui.bold(Ui.fitBold(this.font, sideTitle, w)),
 			x, y, Ui.TOP_BODY, Theme.TEXT);
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, sideSub, w)),
+		Ui.drawTop(ctx, this.font, Ui.small(Ui.fitSmall(this.font, sideSub, w)),
 			x, y + Ui.advance(Ui.BODY_H, Ui.BODY_D, 2), Ui.TOP_SMALL, Theme.TEXT_FAINT);
-		this.search.render(ctx, this.textRenderer, x - 4, searchY, w + 8, Metrics.SEARCH_H, mouseX, mouseY);
+		this.search.render(ctx, this.font, x - 4, searchY, w + 8, Metrics.SEARCH_H, mouseX, mouseY);
 		Draw.hLine(ctx, x, sideTop - 5, w, Theme.DIVIDER);
 
 		int maxScroll = Math.max(0, sideHeight - (sideBottom - sideTop));
@@ -1358,7 +1358,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 
 		// Etwas breiter als die Zeilen: Die Hover-Flaeche ragt 4 Pixel ueber.
 		ctx.enableScissor(sx, sideTop, sx + sw, sideBottom);
-		Sdf.clip(new ScreenRect(sx, sideTop, sw, sideBottom - sideTop));
+		Sdf.clip(new ScreenRectangle(sx, sideTop, sw, sideBottom - sideTop));
 		boolean inList = mouseY >= sideTop && mouseY < sideBottom;
 		for (int i = 0; i < rowItem.length; i++) {
 			int ry = sideTop + rowY[i] - sideScroll;
@@ -1377,25 +1377,25 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 				continue;
 			}
 			if (item < 0) {
-				Ui.drawTop(ctx, this.textRenderer, Ui.small(rowLabel[i]),
+				Ui.drawTop(ctx, this.font, Ui.small(rowLabel[i]),
 					x, ry + GROUP_H - Ui.SMALL_H - 4, Ui.TOP_SMALL, Theme.TEXT_FAINT);
 				continue;
 			}
 			drawItemRow(ctx, item, x, ry, w, inList && Draw.inside(mouseX, mouseY, x - 4, ry, w + 8, Metrics.ROW_H));
 		}
 		if (rowItem.length == 0) {
-			Ui.drawTop(ctx, this.textRenderer, Ui.text(Ui.fit(this.textRenderer, noMatchLabel, w)),
+			Ui.drawTop(ctx, this.font, Ui.text(Ui.fit(this.font, noMatchLabel, w)),
 				x, sideTop + 4, Ui.TOP_BODY, Theme.TEXT_FAINT);
 		}
 		Sdf.clip(null);
 		ctx.disableScissor();
 		if (sideTip != null) {
-			int tw = Ui.widthSmall(this.textRenderer, sideTip) + 12;
+			int tw = Ui.widthSmall(this.font, sideTip) + 12;
 			int tx = Math.min(sideTipX + 10, this.width - tw - 4);
 			int ty = sideTipY + 12;
 			Surface.row(ctx, tx, ty, tw, 16, Theme.PANEL | 0xFF000000);
 			Draw.roundedOutline(ctx, tx, ty, tw, 16, 3, Theme.DIVIDER);
-			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(sideTip), tx + 6, ty, 16,
+			Ui.drawCenteredIn(ctx, this.font, Ui.small(sideTip), tx + 6, ty, 16,
 				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT);
 		}
 		drawBar(ctx, sideBarX(), sideTop, sideBottom - sideTop, sideHeight, sideScroll,
@@ -1412,7 +1412,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private static final int ICON_BTN = 15;
 
 	/** Ein Symbol in einem kleinen Knopf; hell beim Ueberfahren. @return ob die Maus darauf ist */
-	private boolean iconButton(DrawContext ctx, String[] g, int x, int y, int mx, int my, int colour, int hoverColour) {
+	private boolean iconButton(GuiGraphics ctx, String[] g, int x, int y, int mx, int my, int colour, int hoverColour) {
 		boolean h = Draw.inside(mx, my, x, y, ICON_BTN, ICON_BTN);
 		if (h) {
 			Surface.row(ctx, x, y, ICON_BTN, ICON_BTN, Theme.FIELD_HOVER);
@@ -1435,17 +1435,17 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private int sideTipX, sideTipY;
 
 	/** Kachel mit dem Anfangsbuchstaben - steht fuer ein Pack (links und im Kopf der Pack-Seite). */
-	private void packBadge(DrawContext ctx, String name, int x, int y, int size, boolean strong) {
+	private void packBadge(GuiGraphics ctx, String name, int x, int y, int size, boolean strong) {
 		int base = Theme.TOGGLE_ON & 0x00FFFFFF;
 		Surface.row(ctx, x, y, size, size, base | (strong ? 0x66000000 : 0x38000000));
 		String letter = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.ROOT);
-		int lw = Ui.widthBold(this.textRenderer, letter);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.bold(letter), x + (size - lw) / 2, y, size,
+		int lw = Ui.widthBold(this.font, letter);
+		Ui.drawCenteredIn(ctx, this.font, Ui.bold(letter), x + (size - lw) / 2, y, size,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, 0xFFFFFFFF);
 	}
 
 	/** Ein eigenes Pack: Buchstabe, Name, darunter Anzahl und Format. Hervorgehoben, wenn es offen ist. */
-	private void drawPackRow(DrawContext ctx, int row, PackScanner.Pack pk, int x, int y, int w, boolean hover) {
+	private void drawPackRow(GuiGraphics ctx, int row, PackScanner.Pack pk, int x, int y, int w, boolean hover) {
 		boolean open = editing != null && editing.path().equals(pk.path());
 		if (open) {
 			Surface.row(ctx, x - 4, y, w + 8, PACK_ROW_H, Theme.ROW_SELECTED);
@@ -1457,17 +1457,17 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		int tx = x + bs + 8;
 		int tw = w - bs - 8;
 		int n = open ? packEntries.size() : StudioIndex.ownCount(pk);
-		String meta = (n < 0 ? "" : Text.translatable(n == 1 ? "resourcepackstudio.mine.count.one"
+		String meta = (n < 0 ? "" : Component.translatable(n == 1 ? "resourcepackstudio.mine.count.one"
 			: "resourcepackstudio.mine.count.many", n).getString() + "  \u00b7  ") + (rowCount[row] == null ? "" : rowCount[row]);
 		int top = y + (PACK_ROW_H - (Ui.BODY_H + 4 + Ui.SMALL_H)) / 2;
-		Ui.drawTop(ctx, this.textRenderer, Ui.text(Ui.fit(this.textRenderer, rowLabel[row], tw)), tx, top,
+		Ui.drawTop(ctx, this.font, Ui.text(Ui.fit(this.font, rowLabel[row], tw)), tx, top,
 			Ui.TOP_BODY, open ? Theme.TEXT : Theme.TEXT_MUTED);
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, meta, tw)), tx,
+		Ui.drawTop(ctx, this.font, Ui.small(Ui.fitSmall(this.font, meta, tw)), tx,
 			top + Ui.BODY_H + 4, Ui.TOP_SMALL, Theme.TEXT_FAINT);
 	}
 
 	/** Kopf einer Kategorie: Pfeil, fetter Name, rechts die Anzahl. */
-	private void drawCategoryRow(DrawContext ctx, int row, int cat, int x, int y, int w, boolean hover) {
+	private void drawCategoryRow(GuiGraphics ctx, int row, int cat, int x, int y, int w, boolean hover) {
 		if (hover) {
 			Surface.row(ctx, x - 4, y, w + 8, Metrics.ROW_H, Theme.ROW_HOVER);
 		}
@@ -1488,15 +1488,15 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		// wie "All Mods" im Hub. drawCenteredLine richtet nach der
 		// Schreiblinie aus, das sass hier sichtbar zu tief.
 		String count = rowCount[row] == null ? "" : rowCount[row];
-		int cw = Ui.widthSmall(this.textRenderer, count);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(count), x + w - cw, y, Metrics.ROW_H,
+		int cw = Ui.widthSmall(this.font, count);
+		Ui.drawCenteredIn(ctx, this.font, Ui.small(count), x + w - cw, y, Metrics.ROW_H,
 			Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
-		Ui.drawCenteredIn(ctx, this.textRenderer,
-			Ui.bold(Ui.fitBold(this.textRenderer, rowLabel[row], w - 14 - cw - 6)), x + 14, y, Metrics.ROW_H,
+		Ui.drawCenteredIn(ctx, this.font,
+			Ui.bold(Ui.fitBold(this.font, rowLabel[row], w - 14 - cw - 6)), x + 14, y, Metrics.ROW_H,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, hover ? Theme.TEXT : Theme.TEXT_MUTED);
 	}
 
-	private void drawItemRow(DrawContext ctx, int item, int x, int y, int w, boolean hover) {
+	private void drawItemRow(GuiGraphics ctx, int item, int x, int y, int w, boolean hover) {
 		boolean sel = item == selected;
 		if (sel) {
 			Surface.row(ctx, x - 4, y, w + 8, Metrics.ROW_H, Theme.ROW_SELECTED);
@@ -1515,9 +1515,9 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		String count = itemCounts.length > item ? itemCounts[item] : "";
 		int right = x + w;
 		if (!count.isEmpty()) {
-			int cwid = Ui.widthSmall(this.textRenderer, count);
+			int cwid = Ui.widthSmall(this.font, count);
 			right -= cwid;
-			Ui.drawCenteredLine(ctx, this.textRenderer, Ui.small(count), right, mid,
+			Ui.drawCenteredLine(ctx, this.font, Ui.small(count), right, mid,
 				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
 			right -= 5;
 		}
@@ -1527,21 +1527,21 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		}
 
 		int tx = snd ? x + 4 : x + ITEM_ICON + Metrics.ROW_ICON_GAP;
-		String label = Ui.fit(this.textRenderer, itemNames[item], right - tx - 2);
-		Ui.drawCenteredLine(ctx, this.textRenderer, Ui.text(label), tx, mid,
+		String label = Ui.fit(this.font, itemNames[item], right - tx - 2);
+		Ui.drawCenteredLine(ctx, this.font, Ui.text(label), tx, mid,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, sel ? Theme.TEXT : Theme.TEXT_MUTED);
 	}
 
-	private void renderContent(DrawContext ctx, int mouseX, int mouseY) {
+	private void renderContent(GuiGraphics ctx, int mouseX, int mouseY) {
 		if (packPage && editing != null) {
 			renderPackPage(ctx, mouseX, mouseY);
 			return;
 		}
 		int headY = cy + 10;
-		Ui.drawTop(ctx, this.textRenderer, Ui.title(headerTitle), cx, headY, Ui.TOP_TITLE, Theme.TEXT);
+		Ui.drawTop(ctx, this.font, Ui.title(headerTitle), cx, headY, Ui.TOP_TITLE, Theme.TEXT);
 		if (StudioIndex.result() != null) {
 			// Darunter, klein: wie viele Versionen es gibt und welche gewaehlt ist.
-			Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, headerSub, cw - 220)),
+			Ui.drawTop(ctx, this.font, Ui.small(Ui.fitSmall(this.font, headerSub, cw - 220)),
 				cx, listTop, Ui.TOP_SMALL, Theme.TEXT_FAINT);
 			renderTools(ctx, mouseX, mouseY);
 		}
@@ -1551,7 +1551,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		boolean scanning = StudioIndex.scanning();
 		String btn = scanning ? scanningLabel : rescanLabel;
 		this.rescanH = Metrics.SEARCH_H;
-		this.rescanW = Ui.width(this.textRenderer, btn) + 20;
+		this.rescanW = Ui.width(this.font, btn) + 20;
 		this.rescanX = cx + cw - rescanW;
 		this.rescanY = cy + (Metrics.TITLE_H - rescanH) / 2;
 		boolean btnHover = !scanning && Draw.inside(mouseX, mouseY, rescanX, rescanY, rescanW, rescanH);
@@ -1559,17 +1559,17 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		if (btnHover) {
 			Surface.row(ctx, rescanX, rescanY, rescanW, rescanH, Theme.FIELD_HOVER);
 		}
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(btn), rescanX + 10, rescanY, rescanH,
+		Ui.drawCenteredIn(ctx, this.font, Ui.text(btn), rescanX + 10, rescanY, rescanH,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, scanning ? Theme.TEXT_FAINT : btnHover ? Theme.TEXT : Theme.TEXT_MUTED);
 
 		if (StudioIndex.selectionCount() > 0) {
-			this.clearW = Ui.width(this.textRenderer, clearLabel) + 20;
+			this.clearW = Ui.width(this.font, clearLabel) + 20;
 			this.clearX = rescanX - 2 - clearW;
 			boolean ch = Draw.inside(mouseX, mouseY, clearX, rescanY, clearW, rescanH);
 			if (ch) {
 				Surface.row(ctx, clearX, rescanY, clearW, rescanH, Theme.FIELD_HOVER);
 			}
-			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(clearLabel), clearX + 10, rescanY, rescanH,
+			Ui.drawCenteredIn(ctx, this.font, Ui.text(clearLabel), clearX + 10, rescanY, rescanH,
 				Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, ch ? Theme.TEXT : Theme.TEXT_MUTED);
 		} else {
 			this.clearW = 0;
@@ -1582,7 +1582,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		if (r == null) {
 			// Noch nie fertig gesucht: entweder laeuft es, oder es ist
 			// schiefgegangen (dann steht der Grund im Log).
-			Ui.drawTop(ctx, this.textRenderer, Ui.text(scanning ? scanningLabel : failedLabel),
+			Ui.drawTop(ctx, this.font, Ui.text(scanning ? scanningLabel : failedLabel),
 				cx, listTop + 4, Ui.TOP_BODY, Theme.TEXT_FAINT);
 			return;
 		}
@@ -1612,7 +1612,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		}
 
 		ctx.enableScissor(cx, gt, cx + cw, listBottom);
-		Sdf.clip(new ScreenRect(cx, gt, cw, listBottom - gt));
+		Sdf.clip(new ScreenRectangle(cx, gt, cw, listBottom - gt));
 		for (int i = 0; i < cards; i++) {
 			int bx = cx + (i % cols) * (colW + CARD_GAP);
 			int by = gt + (i / cols) * (CARD_H + CARD_GAP) - scroll;
@@ -1634,8 +1634,8 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 				i < cardFrom.length ? cardFrom[i] : "", isChosen, hover);
 		}
 		if (vs.isEmpty()) {
-			Ui.drawTop(ctx, this.textRenderer,
-				Ui.text(Ui.fit(this.textRenderer, emptyLabel, cw)),
+			Ui.drawTop(ctx, this.font,
+				Ui.text(Ui.fit(this.font, emptyLabel, cw)),
 				cx, gt + CARD_H + CARD_GAP + 6 - scroll, Ui.TOP_BODY, Theme.TEXT_FAINT);
 		}
 		Sdf.clip(null);
@@ -1683,7 +1683,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		return Draw.inside(mx, my, x - 3, top, BAR_W + 6, h);
 	}
 
-	private static void drawBar(DrawContext ctx, int x, int top, int h, int total, int scroll, boolean active) {
+	private static void drawBar(GuiGraphics ctx, int x, int top, int h, int total, int scroll, boolean active) {
 		if (total <= h || h <= 0) {
 			return;
 		}
@@ -1769,7 +1769,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private static final int TOOL_H = 22;
 
 	/** Knoepfe unter dem Titel: Bearbeiten (Stift), PNG importieren (Pfeil). */
-	private void renderTools(DrawContext ctx, int mouseX, int mouseY) {
+	private void renderTools(GuiGraphics ctx, int mouseX, int mouseY) {
 		this.toolEditW = 0;
 		this.toolImportW = 0;
 		StudioItem it = items.get(selected);
@@ -1778,20 +1778,20 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		}
 		this.toolY = listTop + SUB_H;
 		int x = cx;
-		String edit = Text.translatable("resourcepackstudio.mine.edit_short").getString();
+		String edit = Component.translatable("resourcepackstudio.mine.edit_short").getString();
 		this.toolEditX = x;
-		this.toolEditW = Ui.width(this.textRenderer, edit) + 34;
+		this.toolEditW = Ui.width(this.font, edit) + 34;
 		toolButton(ctx, G_EDIT, edit, toolEditX, toolY, toolEditW, mouseX, mouseY);
 		x += toolEditW + 6;
 		if (it.parts().size() == 1) {
-			String imp = Text.translatable(importing ? "resourcepackstudio.import.waiting" : "resourcepackstudio.import.card").getString();
+			String imp = Component.translatable(importing ? "resourcepackstudio.import.waiting" : "resourcepackstudio.import.card").getString();
 			this.toolImportX = x;
-			this.toolImportW = Ui.width(this.textRenderer, imp) + 34;
+			this.toolImportW = Ui.width(this.font, imp) + 34;
 			toolButton(ctx, G_UPLOAD, imp, toolImportX, toolY, toolImportW, mouseX, mouseY);
 		}
 	}
 
-	private void toolButton(DrawContext ctx, String[] glyph, String label, int x, int y, int w, int mx, int my) {
+	private void toolButton(GuiGraphics ctx, String[] glyph, String label, int x, int y, int w, int mx, int my) {
 		boolean h = Draw.inside(mx, my, x, y, w, TOOL_H);
 		Surface.row(ctx, x, y, w, TOOL_H, h ? Theme.FIELD_HOVER : Theme.FIELD);
 		Draw.roundedOutline(ctx, x, y, w, TOOL_H, 5, Theme.DIVIDER);
@@ -1805,7 +1805,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 				}
 			}
 		}
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(label), x + 24, y, TOOL_H,
+		Ui.drawCenteredIn(ctx, this.font, Ui.text(label), x + 24, y, TOOL_H,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, h ? Theme.TEXT : Theme.TEXT);
 	}
 
@@ -1820,34 +1820,33 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	 * entscheidet nicht das Pack, sondern ob Skyboxify da ist - Minecraft
 	 * selbst kennt keine eigenen Himmel.
 	 */
-	private void renderSkyHint(DrawContext ctx) {
+	private void renderSkyHint(GuiGraphics ctx) {
 		String installed = skyboxifyVersion();
 		boolean ok = installed != null && installed.startsWith(SKYBOXIFY);
 		String text = ok
-			? Text.translatable("resourcepackstudio.sky.ok", SKYBOXIFY).getString()
+			? Component.translatable("resourcepackstudio.sky.ok", SKYBOXIFY).getString()
 			: installed == null
-			? Text.translatable("resourcepackstudio.sky.needs", SKYBOXIFY).getString()
-			: Text.translatable("resourcepackstudio.sky.wrong", SKYBOXIFY, installed).getString();
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(Ui.fit(this.textRenderer, text, cw)), cx, itemTop(), 20,
+			? Component.translatable("resourcepackstudio.sky.needs", SKYBOXIFY).getString()
+			: Component.translatable("resourcepackstudio.sky.wrong", SKYBOXIFY, installed).getString();
+		Ui.drawCenteredIn(ctx, this.font, Ui.text(Ui.fit(this.font, text, cw)), cx, itemTop(), 20,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, ok ? Theme.TEXT_MUTED : Theme.WARN);
 	}
 
 	/** Installierte Skyboxify-Version, oder null ohne Skyboxify. */
 	private static String skyboxifyVersion() {
-		return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("skyboxify")
-			.map(c -> c.getMetadata().getVersion().getFriendlyString())
+		return com.lumitier.lumilib.Platform.version("skyboxify")
 			.orElse(null);
 	}
 
 	/** "Preview volume" mit Schieber, 0 bis 200 %. */
-	private void renderVolume(DrawContext ctx, int mouseX, int mouseY) {
-		String label = Text.translatable("resourcepackstudio.sound.volume").getString();
+	private void renderVolume(GuiGraphics ctx, int mouseX, int mouseY) {
+		String label = Component.translatable("resourcepackstudio.sound.volume").getString();
 		int h = 20;
 		this.volY = itemTop();
 		int mid = volY + h / 2;
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(label), cx, volY, h,
+		Ui.drawCenteredIn(ctx, this.font, Ui.small(label), cx, volY, h,
 			Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_MUTED);
-		this.volTrackX = cx + Ui.widthSmall(this.textRenderer, label) + 12;
+		this.volTrackX = cx + Ui.widthSmall(this.font, label) + 12;
 		float f = SoundPreview.volume() / SoundPreview.MAX_VOLUME;
 		int filled = Math.round(VOL_TRACK_W * f);
 		Draw.roundedRect(ctx, volTrackX, mid - 2, VOL_TRACK_W, 4, 2, Theme.TOGGLE_OFF);
@@ -1856,7 +1855,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		Draw.dot(ctx, volTrackX + filled, mid, hover ? 6 : 5, Theme.TOGGLE_KNOB);
 		Draw.dot(ctx, volTrackX + filled, mid, hover ? 4 : 3, Theme.TOGGLE_ON);
 		String pct = Math.round(SoundPreview.volume() * 100) + " %";
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(pct), volTrackX + VOL_TRACK_W + 12, volY, h,
+		Ui.drawCenteredIn(ctx, this.font, Ui.small(pct), volTrackX + VOL_TRACK_W + 12, volY, h,
 			Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_MUTED);
 	}
 
@@ -1866,7 +1865,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	protected boolean scaledMouseDragged(Click click, double dx, double dy) {
+	protected boolean scaledMouseDragged(MouseButtonEvent click, double dx, double dy) {
 		if (dragBar != BAR_NONE) {
 			dragBarTo(click.y());
 			return true;
@@ -1879,7 +1878,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	protected boolean scaledMouseReleased(Click click) {
+	protected boolean scaledMouseReleased(MouseButtonEvent click) {
 		volDragging = false;
 		dragBar = BAR_NONE;
 		return super.scaledMouseReleased(click);
@@ -1912,34 +1911,34 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	 * kein Vanilla), zuletzt "Textur hinzufuegen". Rechts die gewaehlte
 	 * Textur gross, mit klar beschrifteten Knoepfen.
 	 */
-	private void renderPackPage(DrawContext ctx, int mouseX, int mouseY) {
+	private void renderPackPage(GuiGraphics ctx, int mouseX, int mouseY) {
 		// Auf die Mitte der Grossbuchstaben des Titels ausgerichtet (gemessen:
 		// Versalien von cy+13 bis cy+27), nicht auf die Kopfzeile.
 		int bs = 20;
 		packBadge(ctx, editing.name(), cx, cy + 20 - bs / 2, bs, true);
 		int tx = cx + bs + 10;
-		Ui.drawTop(ctx, this.textRenderer, Ui.title(editing.name()), tx, cy + 10, Ui.TOP_TITLE, Theme.TEXT);
+		Ui.drawTop(ctx, this.font, Ui.title(editing.name()), tx, cy + 10, Ui.TOP_TITLE, Theme.TEXT);
 		int n = packEntries.size();
-		String meta = Text.translatable(n == 1 ? "resourcepackstudio.mine.count.one" : "resourcepackstudio.mine.count.many", n).getString()
-			+ "   " + (editing.zip() ? ".zip" : Text.translatable("resourcepackstudio.format.folder").getString());
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(meta), tx + Ui.widthTitle(this.textRenderer, editing.name()) + 8,
+		String meta = Component.translatable(n == 1 ? "resourcepackstudio.mine.count.one" : "resourcepackstudio.mine.count.many", n).getString()
+			+ "   " + (editing.zip() ? ".zip" : Component.translatable("resourcepackstudio.format.folder").getString());
+		Ui.drawTop(ctx, this.font, Ui.small(meta), tx + Ui.widthTitle(this.font, editing.name()) + 8,
 			cy + 10 + Ui.TITLE_H - Ui.SMALL_H, Ui.TOP_SMALL, Theme.TEXT_FAINT);
 
 		int bh = Metrics.SEARCH_H;
 		this.pageBtnY = cy + (Metrics.TITLE_H - bh) / 2;
-		String save = Text.translatable("resourcepackstudio.mine.save").getString();
-		String close = Text.translatable("resourcepackstudio.mine.close").getString();
-		this.pageSaveW = Ui.widthBold(this.textRenderer, save) + 24;
+		String save = Component.translatable("resourcepackstudio.mine.save").getString();
+		String close = Component.translatable("resourcepackstudio.mine.close").getString();
+		this.pageSaveW = Ui.widthBold(this.font, save) + 24;
 		this.pageSaveX = cx + cw - pageSaveW;
-		this.pageCloseW = Ui.width(this.textRenderer, close) + 20;
+		this.pageCloseW = Ui.width(this.font, close) + 20;
 		this.pageCloseX = pageSaveX - 6 - pageCloseW;
 		boolean hs = Draw.inside(mouseX, mouseY, pageSaveX, pageBtnY, pageSaveW, bh);
 		boolean hc = Draw.inside(mouseX, mouseY, pageCloseX, pageBtnY, pageCloseW, bh);
 		Surface.row(ctx, pageCloseX, pageBtnY, pageCloseW, bh, hc ? Theme.FIELD_HOVER : Theme.FIELD);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(close), pageCloseX + 10, pageBtnY, bh,
+		Ui.drawCenteredIn(ctx, this.font, Ui.text(close), pageCloseX + 10, pageBtnY, bh,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, hc ? Theme.TEXT : Theme.TEXT_MUTED);
 		Surface.row(ctx, pageSaveX, pageBtnY, pageSaveW, bh, hs ? hoverOf(Theme.TOGGLE_ON) : Theme.TOGGLE_ON);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.bold(save), pageSaveX + 12, pageBtnY, bh,
+		Ui.drawCenteredIn(ctx, this.font, Ui.bold(save), pageSaveX + 12, pageBtnY, bh,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, 0xFFFFFFFF);
 
 		if (pageSel >= n) {
@@ -1956,7 +1955,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		int gridR = cx + cw - INSPECTOR_W - 12;
 		boolean inList = mouseY >= listTop && mouseY < listBottom && mouseX < gridR;
 		ctx.enableScissor(cx, listTop, gridR, listBottom);
-		Sdf.clip(new ScreenRect(cx, listTop, gridR - cx, listBottom - listTop));
+		Sdf.clip(new ScreenRectangle(cx, listTop, gridR - cx, listBottom - listTop));
 		for (int i = 0; i < tiles; i++) {
 			int x = cx + (i % pc) * (colW + CARD_GAP);
 			int y = listTop + PAGE_GAP + (i / pc) * (TILE_H + CARD_GAP) - scroll;
@@ -1982,13 +1981,13 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 				Draw.roundedOutline(ctx, x, y, colW, TILE_H, 6, Theme.TOGGLE_ON);
 			}
 			drawPreview(ctx, it, v, x + (colW - PREVIEW) / 2, y + CARD_PAD, PREVIEW);
-			String name = Ui.fitSmall(this.textRenderer, itemNames[item], colW - 8);
-			int nw = Ui.widthSmall(this.textRenderer, name);
-			Ui.drawTop(ctx, this.textRenderer, Ui.small(name), x + (colW - nw) / 2, y + CARD_PAD + PREVIEW + 6,
+			String name = Ui.fitSmall(this.font, itemNames[item], colW - 8);
+			int nw = Ui.widthSmall(this.font, name);
+			Ui.drawTop(ctx, this.font, Ui.small(name), x + (colW - nw) / 2, y + CARD_PAD + PREVIEW + 6,
 				Ui.TOP_SMALL, sel ? Theme.TEXT : Theme.TEXT_MUTED);
-			String from = v == null ? "" : Ui.fitSmall(this.textRenderer, v.pack().name(), colW - 8);
-			int fw = Ui.widthSmall(this.textRenderer, from);
-			Ui.drawTop(ctx, this.textRenderer, Ui.small(from), x + (colW - fw) / 2,
+			String from = v == null ? "" : Ui.fitSmall(this.font, v.pack().name(), colW - 8);
+			int fw = Ui.widthSmall(this.font, from);
+			Ui.drawTop(ctx, this.font, Ui.small(from), x + (colW - fw) / 2,
 				y + CARD_PAD + PREVIEW + 6 + Ui.SMALL_H + 4, Ui.TOP_SMALL, Theme.TEXT_FAINT);
 		}
 		Sdf.clip(null);
@@ -2000,18 +1999,18 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	/** Rechts: die gewaehlte Textur gross, Name, Herkunft, und was man damit tun kann. */
-	private void renderInspector(DrawContext ctx, int x, int y, int w, int h, int mx, int my) {
+	private void renderInspector(GuiGraphics ctx, int x, int y, int w, int h, int mx, int my) {
 		pageHits.clear();
 		if (!Surface.glassCard(ctx, x, y, w, h, Theme.CARD)) {
 			Surface.card(ctx, x, y, w, h, Theme.CARD);
 		}
 		int p = 12;
 		if (packEntries.isEmpty() || pageSel < 0) {
-			List<String> lines = Ui.wrap(this.textRenderer,
-				Text.translatable("resourcepackstudio.mine.empty_pack").getString(), w - p * 2);
+			List<String> lines = Ui.wrap(this.font,
+				Component.translatable("resourcepackstudio.mine.empty_pack").getString(), w - p * 2);
 			int ly = y + p;
 			for (String l : lines) {
-				Ui.drawTop(ctx, this.textRenderer, Ui.small(l), x + p, ly, Ui.TOP_SMALL, Theme.TEXT_MUTED);
+				Ui.drawTop(ctx, this.font, Ui.small(l), x + p, ly, Ui.TOP_SMALL, Theme.TEXT_MUTED);
 				ly += Ui.SMALL_H + 5;
 			}
 			return;
@@ -2023,11 +2022,11 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		Surface.row(ctx, x + (w - big) / 2 - 6, y + p, big + 12, big + 12, Theme.FIELD);
 		drawPreview(ctx, it, v, x + (w - big) / 2, y + p + 6, big);
 		int ty = y + p + big + 12 + 10;
-		Ui.drawTop(ctx, this.textRenderer, Ui.bold(Ui.fitBold(this.textRenderer, itemNames[item], w - p * 2)),
+		Ui.drawTop(ctx, this.font, Ui.bold(Ui.fitBold(this.font, itemNames[item], w - p * 2)),
 			x + p, ty, Ui.TOP_BODY, Theme.TEXT);
 		ty += Ui.BODY_H + 6;
-		String from = v == null ? "" : Text.translatable("resourcepackstudio.mine.from", v.pack().name()).getString();
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, from, w - p * 2)),
+		String from = v == null ? "" : Component.translatable("resourcepackstudio.mine.from", v.pack().name()).getString();
+		Ui.drawTop(ctx, this.font, Ui.small(Ui.fitSmall(this.font, from, w - p * 2)),
 			x + p, ty, Ui.TOP_SMALL, Theme.TEXT_FAINT);
 		ty += Ui.SMALL_H + 12;
 
@@ -2046,21 +2045,21 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		inspectorButton(ctx, x + p, ty + 4, bw, bh, "resourcepackstudio.mine.remove", false, true, mx, my, P_REMOVE);
 	}
 
-	private void inspectorButton(DrawContext ctx, int x, int y, int w, int h, String key, boolean primary,
+	private void inspectorButton(GuiGraphics ctx, int x, int y, int w, int h, String key, boolean primary,
 	                             boolean danger, int mx, int my, int action) {
 		boolean hov = Draw.inside(mx, my, x, y, w, h);
 		int fill = primary ? (hov ? hoverOf(Theme.TOGGLE_ON) : Theme.TOGGLE_ON) : hov ? Theme.FIELD_HOVER : Theme.FIELD;
 		Surface.row(ctx, x, y, w, h, fill);
-		String label = Ui.fit(this.textRenderer, Text.translatable(key).getString(), w - 10);
-		int lw = primary ? Ui.widthBold(this.textRenderer, label) : Ui.width(this.textRenderer, label);
+		String label = Ui.fit(this.font, Component.translatable(key).getString(), w - 10);
+		int lw = primary ? Ui.widthBold(this.font, label) : Ui.width(this.font, label);
 		int colour = primary ? 0xFFFFFFFF : danger ? (hov ? Theme.WARN : Anim.alpha(Theme.WARN, 0.8F)) : hov ? Theme.TEXT : Theme.TEXT_MUTED;
-		Ui.drawCenteredIn(ctx, this.textRenderer, primary ? Ui.bold(label) : Ui.text(label), x + (w - lw) / 2, y, h,
+		Ui.drawCenteredIn(ctx, this.font, primary ? Ui.bold(label) : Ui.text(label), x + (w - lw) / 2, y, h,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, colour);
 		pageHits.add(new int[] {x, y, w, h, action});
 	}
 
 	/** Letzte Kachel: gestrichelter Rahmen, Plus, "Textur hinzufuegen". */
-	private void drawAddTile(DrawContext ctx, int x, int y, boolean hover) {
+	private void drawAddTile(GuiGraphics ctx, int x, int y, boolean hover) {
 		int c = hover ? Theme.TOGGLE_ON : Theme.DIVIDER;
 		for (int i = 0; i < colW; i += 6) {
 			ctx.fill(x + i, y, x + Math.min(i + 3, colW), y + 1, c);
@@ -2076,9 +2075,9 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		int pc2 = hover ? Theme.TOGGLE_ON : Theme.TEXT_FAINT;
 		ctx.fill(cxm - arm, cym - 1, cxm + arm + 1, cym + 1, pc2);
 		ctx.fill(cxm - 1, cym - arm, cxm + 1, cym + arm + 1, pc2);
-		String label = Ui.fitSmall(this.textRenderer, Text.translatable("resourcepackstudio.mine.add").getString(), colW - 8);
-		int lw = Ui.widthSmall(this.textRenderer, label);
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(label), x + (colW - lw) / 2, y + CARD_PAD + PREVIEW + 6,
+		String label = Ui.fitSmall(this.font, Component.translatable("resourcepackstudio.mine.add").getString(), colW - 8);
+		int lw = Ui.widthSmall(this.font, label);
+		Ui.drawTop(ctx, this.font, Ui.small(label), x + (colW - lw) / 2, y + CARD_PAD + PREVIEW + 6,
 			Ui.TOP_SMALL, hover ? Theme.TEXT : Theme.TEXT_MUTED);
 	}
 
@@ -2103,7 +2102,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			int item = packEntries.get(pageSel);
 			StudioItem it = items.get(item);
 			switch (h[4]) {
-				case P_EDIT -> this.client.setScreen(new EditorScreen(this, it, StudioIndex.selected(it), itemNames[item]));
+				case P_EDIT -> this.minecraft.setScreen(new EditorScreen(this, it, StudioIndex.selected(it), itemNames[item]));
 				case P_OTHER -> {
 					// Zur Textur: dort eine andere Version waehlen. Unten fuehrt
 					// eine Leiste zurueck zum Pack.
@@ -2169,7 +2168,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private String addedLabel;
 	private long addedAt;
 
-	private void renderEditBar(DrawContext ctx, int mouseX, int mouseY) {
+	private void renderEditBar(GuiGraphics ctx, int mouseX, int mouseY) {
 		this.editBarX = cx;
 		this.editBarW = cw;
 		this.editBarY = listBottom - EDIT_BAR_H;
@@ -2177,13 +2176,13 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		Draw.roundedOutline(ctx, editBarX, editBarY, editBarW, EDIT_BAR_H, 6, Theme.DIVIDER);
 		packBadge(ctx, editing.name(), editBarX + 6, editBarY + (EDIT_BAR_H - 16) / 2, 16, true);
 
-		String back = Text.translatable("resourcepackstudio.mine.back", editing.name()).getString();
-		this.editBackW = Ui.widthBold(this.textRenderer, back) + 20;
+		String back = Component.translatable("resourcepackstudio.mine.back", editing.name()).getString();
+		this.editBackW = Ui.widthBold(this.font, back) + 20;
 		this.editBackX = editBarX + editBarW - editBackW - 5;
 		int bh = EDIT_BAR_H - 8;
 		boolean hb = Draw.inside(mouseX, mouseY, editBackX, editBarY + 4, editBackW, bh);
 		Surface.row(ctx, editBackX, editBarY + 4, editBackW, bh, hb ? hoverOf(Theme.TOGGLE_ON) : Theme.TOGGLE_ON);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.bold(back), editBackX + 10, editBarY + 4, bh,
+		Ui.drawCenteredIn(ctx, this.font, Ui.bold(back), editBackX + 10, editBarY + 4, bh,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, 0xFFFFFFFF);
 
 		// "Zu fett hinzufuegen" / "Aus fett nehmen" fuer das Item, das gerade offen ist.
@@ -2191,13 +2190,13 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		boolean inPack = StudioIndex.selected(cur) != null;
 		this.editAddW = 0;
 		if (inPack || StudioIndex.canIncludeVanilla(cur)) {
-			String add = Text.translatable(inPack ? "resourcepackstudio.mine.take_out" : "resourcepackstudio.mine.add_to",
+			String add = Component.translatable(inPack ? "resourcepackstudio.mine.take_out" : "resourcepackstudio.mine.add_to",
 				editing.name()).getString();
-			this.editAddW = Ui.width(this.textRenderer, add) + 20;
+			this.editAddW = Ui.width(this.font, add) + 20;
 			this.editAddX = editBackX - 6 - editAddW;
 			boolean ha = Draw.inside(mouseX, mouseY, editAddX, editBarY + 4, editAddW, bh);
 			Surface.row(ctx, editAddX, editBarY + 4, editAddW, bh, ha ? Theme.FIELD_HOVER : Theme.FIELD);
-			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(add), editAddX + 10, editBarY + 4, bh,
+			Ui.drawCenteredIn(ctx, this.font, Ui.text(add), editAddX + 10, editBarY + 4, bh,
 				Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, inPack ? (ha ? Theme.WARN : Theme.TEXT_MUTED) : (ha ? Theme.TEXT : Theme.TOGGLE_ON));
 		}
 		int msgRight = editAddW > 0 ? editAddX : editBackX;
@@ -2205,15 +2204,15 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		String msg;
 		int colour;
 		if (addedLabel != null && System.currentTimeMillis() - addedAt < 2500L) {
-			msg = Text.translatable("resourcepackstudio.mine.added", addedLabel, editing.name()).getString();
+			msg = Component.translatable("resourcepackstudio.mine.added", addedLabel, editing.name()).getString();
 			colour = Theme.OK;
 		} else {
-			msg = Text.translatable(addHint ? "resourcepackstudio.mine.add_hint" : "resourcepackstudio.mine.editing_hint",
+			msg = Component.translatable(addHint ? "resourcepackstudio.mine.add_hint" : "resourcepackstudio.mine.editing_hint",
 				editing.name()).getString();
 			colour = Theme.TEXT_MUTED;
 		}
 		int tx = editBarX + 6 + 16 + 8;
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(Ui.fit(this.textRenderer, msg, msgRight - tx - 8)),
+		Ui.drawCenteredIn(ctx, this.font, Ui.text(Ui.fit(this.font, msg, msgRight - tx - 8)),
 			tx, editBarY, EDIT_BAR_H, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, colour);
 	}
 
@@ -2232,12 +2231,12 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 				filters.put(stack.UTF8("*.png"));
 				filters.flip();
 				picked = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_openFileDialog(
-					Text.translatable("resourcepackstudio.import.title").getString(), null, filters, "PNG image", false);
+					Component.translatable("resourcepackstudio.import.title").getString(), null, filters, "PNG image", false);
 			} catch (Throwable e) {
 				ResourcePackStudio.LOGGER.warn("[Resource Pack Studio] Could not open the file dialog.", e);
 			}
 			String p = picked;
-			net.minecraft.client.MinecraftClient.getInstance().execute(() -> {
+			net.minecraft.client.Minecraft.getInstance().execute(() -> {
 				importing = false;
 				if (p != null) {
 					EditorScreen.importPng(cur, java.nio.file.Path.of(p));
@@ -2249,7 +2248,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	/** "Bild importieren": Pfeil nach oben aus einer Schale. */
-	private void drawImportCard(DrawContext ctx, int x, int y, boolean hover) {
+	private void drawImportCard(GuiGraphics ctx, int x, int y, boolean hover) {
 		int fill = hover ? Theme.CARD_HOVER : Theme.CARD;
 		if (!Surface.glassCard(ctx, x, y, colW, CARD_H, fill)) {
 			Surface.card(ctx, x, y, colW, CARD_H, fill);
@@ -2266,13 +2265,13 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		ctx.fill(cxm - arm, cym + arm - 2, cxm + arm + 1, cym + arm, c);
 		ctx.fill(cxm - arm, cym + arm / 2, cxm - arm + 2, cym + arm, c);
 		ctx.fill(cxm + arm - 1, cym + arm / 2, cxm + arm + 1, cym + arm, c);
-		String name = Text.translatable(importing ? "resourcepackstudio.import.waiting" : "resourcepackstudio.import.card").getString();
-		int nw = Ui.widthSmall(this.textRenderer, name);
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(name), x + (colW - nw) / 2, y + CARD_PAD + PREVIEW + 6,
+		String name = Component.translatable(importing ? "resourcepackstudio.import.waiting" : "resourcepackstudio.import.card").getString();
+		int nw = Ui.widthSmall(this.font, name);
+		Ui.drawTop(ctx, this.font, Ui.small(name), x + (colW - nw) / 2, y + CARD_PAD + PREVIEW + 6,
 			Ui.TOP_SMALL, hover ? Theme.TEXT : Theme.TEXT_MUTED);
 	}
 
-	private void drawAddCard(DrawContext ctx, int x, int y, boolean hover) {
+	private void drawAddCard(GuiGraphics ctx, int x, int y, boolean hover) {
 		int fill = hover ? Theme.CARD_HOVER : Theme.CARD;
 		if (!Surface.glassCard(ctx, x, y, colW, CARD_H, fill)) {
 			Surface.card(ctx, x, y, colW, CARD_H, fill);
@@ -2284,13 +2283,13 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		int c = hover ? Theme.TEXT : Theme.TEXT_FAINT;
 		ctx.fill(cxm - arm, cym - 1, cxm + arm + 1, cym + 1, c);
 		ctx.fill(cxm - 1, cym - arm, cxm + 1, cym + arm + 1, c);
-		String name = Text.translatable("resourcepackstudio.editor.add").getString();
-		int nw = Ui.widthSmall(this.textRenderer, name);
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(name), x + (colW - nw) / 2, y + CARD_PAD + PREVIEW + 6,
+		String name = Component.translatable("resourcepackstudio.editor.add").getString();
+		int nw = Ui.widthSmall(this.font, name);
+		Ui.drawTop(ctx, this.font, Ui.small(name), x + (colW - nw) / 2, y + CARD_PAD + PREVIEW + 6,
 			Ui.TOP_SMALL, hover ? Theme.TEXT : Theme.TEXT_MUTED);
 	}
 
-	private void drawCard(DrawContext ctx, int x, int y, StudioItem item, PackScanner.Variant v,
+	private void drawCard(GuiGraphics ctx, int x, int y, StudioItem item, PackScanner.Variant v,
 	                      String name, String from, boolean chosen, boolean hover) {
 		Surface.shadowCard(ctx, x, y, colW, CARD_H, 3, 2, Theme.SHADOW_CARD);
 		int fill = chosen ? Theme.ROW_SELECTED : (hover ? Theme.CARD_HOVER : Theme.CARD);
@@ -2305,12 +2304,12 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		int iy = y + CARD_PAD;
 		drawPreview(ctx, item, v, ix, iy, PREVIEW);
 
-		int nw = Ui.widthSmall(this.textRenderer, name);
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(name),
+		int nw = Ui.widthSmall(this.font, name);
+		Ui.drawTop(ctx, this.font, Ui.small(name),
 			x + (colW - nw) / 2, iy + PREVIEW + 6, Ui.TOP_SMALL,
 			chosen ? Theme.TEXT : Theme.TEXT_MUTED);
-		int fw = Ui.widthSmall(this.textRenderer, from);
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(from),
+		int fw = Ui.widthSmall(this.font, from);
+		Ui.drawTop(ctx, this.font, Ui.small(from),
 			x + (colW - fw) / 2, iy + PREVIEW + 6 + Ui.SMALL_H + 4, Ui.TOP_SMALL, Theme.TEXT_FAINT);
 		if (chosen) {
 			// Haekchen oben rechts: auf einen Blick, welche gewaehlt ist.
@@ -2333,7 +2332,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	 *          einen Teil nicht (oder ist er fremd, siehe Part.own), wird
 	 *          dort das Vanilla-Bild gezeigt - genau so saehe es im Spiel aus.
 	 */
-	private static void drawPreview(DrawContext ctx, StudioItem item, PackScanner.Variant chosen,
+	private static void drawPreview(GuiGraphics ctx, StudioItem item, PackScanner.Variant chosen,
 	                                int x, int y, int size) {
 		// Bewusst gewaehltes Vanilla sieht aus wie Vanilla.
 		PackScanner.Variant v = StudioIndex.isVanilla(chosen) ? null : chosen;
@@ -2400,7 +2399,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 				float sc = size / (float) Math.max(t.w(), t.h());
 				int dw = Math.max(1, Math.round(t.w() * sc));
 				int dh = Math.max(1, Math.round(t.h() * sc));
-				ctx.drawTexture(RenderPipelines.GUI_TEXTURED, t.id(), x + (size - dw) / 2, y + (size - dh) / 2,
+				ctx.blit(RenderPipelines.GUI_TEXTURED, t.id(), x + (size - dw) / 2, y + (size - dh) / 2,
 					0.0F, 0.0F, dw, dh, t.w(), t.h(), t.w(), t.h());
 			}
 			return;
@@ -2410,7 +2409,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			if (t != null) {
 				int frame = Math.min(t.w(), t.h());
 				// Flaches Item: Ebene 0 traegt tintindex 0 (Farn, Ranken, Leder).
-				ctx.drawTexture(RenderPipelines.GUI_TEXTURED, t.id(), x, y, 0.0F, 0.0F,
+				ctx.blit(RenderPipelines.GUI_TEXTURED, t.id(), x, y, 0.0F, 0.0F,
 					size, size, frame, frame, t.w(), t.h(), ItemDiscovery.tint(item.id(), 0));
 			}
 			// Ebene 1 (Leder-Overlay) ungefaerbt darueber - wie im Inventar.
@@ -2418,7 +2417,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 				Textures.Tex o = tex(item, v, 1);
 				if (o != null) {
 					int frame = Math.min(o.w(), o.h());
-					ctx.drawTexture(RenderPipelines.GUI_TEXTURED, o.id(), x, y, 0.0F, 0.0F,
+					ctx.blit(RenderPipelines.GUI_TEXTURED, o.id(), x, y, 0.0F, 0.0F,
 						size, size, frame, frame, o.w(), o.h());
 				}
 			}
@@ -2436,7 +2435,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	 * In der schmalen Liste links nur das erste Bild - eine Reihe aus vier
 	 * Herzen waere dort zu klein, um etwas zu erkennen.
 	 */
-	private static void drawHud(DrawContext ctx, StudioItem item, PackScanner.Variant v, int x, int y, int size) {
+	private static void drawHud(GuiGraphics ctx, StudioItem item, PackScanner.Variant v, int x, int y, int size) {
 		String key = item.id().substring(StudioItems.HUD_ID.length());
 		Textures.Tex t0 = tex(item, v, 0);
 		if (size <= ITEM_ICON || t0 == null) {
@@ -2461,13 +2460,13 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			float sc = size / (float) Math.max(1, t0.w());
 			int hh = Math.max(1, Math.round(t0.h() * sc));
 			int hy = y + (size - hh) / 2;
-			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, t0.id(), x, hy, 0.0F, 0.0F,
+			ctx.blit(RenderPipelines.GUI_TEXTURED, t0.id(), x, hy, 0.0F, 0.0F,
 				size, hh, t0.w(), t0.h(), t0.w(), t0.h());
 			Textures.Tex sel = item.parts().size() > 1 ? tex(item, v, 1) : null;
 			if (sel != null) {
 				int sw = Math.max(1, Math.round(sel.w() * sc));
 				int sh = Math.max(1, Math.round(sel.h() * sc));
-				ctx.drawTexture(RenderPipelines.GUI_TEXTURED, sel.id(), x - Math.round(sc), hy - Math.round(sc),
+				ctx.blit(RenderPipelines.GUI_TEXTURED, sel.id(), x - Math.round(sc), hy - Math.round(sc),
 					0.0F, 0.0F, sw, sh, sel.w(), sel.h(), sel.w(), sel.h());
 			}
 			return;
@@ -2496,7 +2495,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	 * @param texOf Bild zu Face.part - bei Bloecken der Teil des Eintrags,
 	 *              bei Modellen aus Packs ein Bild aus deren Liste
 	 */
-	private static void drawBoxes(DrawContext ctx, StudioItem item, List<StudioItem.Box> boxes,
+	private static void drawBoxes(GuiGraphics ctx, StudioItem item, List<StudioItem.Box> boxes,
 	                              java.util.function.IntFunction<Textures.Tex> texOf, int x, int y, int size) {
 		for (StudioItem.Box b : boxes) {
 			float k = size / 32.0F;
@@ -2534,7 +2533,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	 * @param frames ist das Bild ein senkrechter Streifen gleich grosser
 	 *               Quadrate (Animation), nur das erste zeichnen
 	 */
-	private static void drawFitted(DrawContext ctx, Textures.Tex t, int x, int y, int size, boolean frames) {
+	private static void drawFitted(GuiGraphics ctx, Textures.Tex t, int x, int y, int size, boolean frames) {
 		int sw = t.w();
 		int sh = t.h();
 		if (frames && sh > sw && sh % sw == 0) {
@@ -2543,12 +2542,12 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		float sc = size / (float) Math.max(sw, sh);
 		int dw = Math.max(1, Math.round(sw * sc));
 		int dh = Math.max(1, Math.round(sh * sc));
-		ctx.drawTexture(RenderPipelines.GUI_TEXTURED, t.id(), x + (size - dw) / 2, y + (size - dh) / 2,
+		ctx.blit(RenderPipelines.GUI_TEXTURED, t.id(), x + (size - dw) / 2, y + (size - dh) / 2,
 			0.0F, 0.0F, dw, dh, sw, sh, t.w(), t.h());
 	}
 
 	/** Platzhalter fuer den normalen Himmel: Blau nach unten heller, mit Horizont. */
-	private static void drawVanillaSky(DrawContext ctx, int x, int y, int size) {
+	private static void drawVanillaSky(GuiGraphics ctx, int x, int y, int size) {
 		int pad = Math.max(1, size / 10);
 		int x1 = x + pad;
 		int y1 = y + pad;
@@ -2583,7 +2582,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	/** Abspielknopf: helle Flaeche mit Dreieck. Ein Klick auf die Karte waehlt und spielt. */
-	private static void drawPlay(DrawContext ctx, int x, int y, int size) {
+	private static void drawPlay(GuiGraphics ctx, int x, int y, int size) {
 		int d = size - 8;
 		int bx = x + 4;
 		int by = y + 4;
@@ -2617,7 +2616,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	 * origin + u*(ax,ay) + v*(bx,by). Gezeichnet wird ein 16x16-Quadrat,
 	 * daher /16. Animierte Bilder: nur das erste Einzelbild.
 	 */
-	private static void face(DrawContext ctx, Textures.Tex t, StudioItem.Face f, float ox, float oy,
+	private static void face(GuiGraphics ctx, Textures.Tex t, StudioItem.Face f, float ox, float oy,
 	                         float ax, float ay, float bx, float by, int color) {
 		if (t == null) {
 			return;
@@ -2658,12 +2657,12 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			bx = nbx;
 			by = nby;
 		}
-		ctx.getMatrices().pushMatrix();
+		ctx.pose().pushMatrix();
 		FACE.set(ax / 16.0F, ay / 16.0F, bx / 16.0F, by / 16.0F, ox, oy);
-		ctx.getMatrices().mul(FACE);
-		ctx.drawTexture(RenderPipelines.GUI_TEXTURED, t.id(), 0, 0, u, vv,
+		ctx.pose().mul(FACE);
+		ctx.blit(RenderPipelines.GUI_TEXTURED, t.id(), 0, 0, u, vv,
 			16, 16, rw, rh, t.w(), t.h(), color);
-		ctx.getMatrices().popMatrix();
+		ctx.pose().popMatrix();
 	}
 
 	// ------------------------------------------------------------------
@@ -2671,7 +2670,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	// ------------------------------------------------------------------
 
 	@Override
-	protected boolean scaledMouseClicked(Click click, boolean doubled) {
+	protected boolean scaledMouseClicked(MouseButtonEvent click, boolean doubled) {
 		if (super.scaledMouseClicked(click, doubled)) {
 			return true;
 		}
@@ -2783,7 +2782,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		}
 		if (toolEditW > 0 && Draw.inside(mx, my, toolEditX, toolY, toolEditW, TOOL_H)) {
 			StudioItem cur = items.get(selected);
-			this.client.setScreen(new EditorScreen(this, cur, StudioIndex.selected(cur), itemNames[selected]));
+			this.minecraft.setScreen(new EditorScreen(this, cur, StudioIndex.selected(cur), itemNames[selected]));
 			return true;
 		}
 		if (toolImportW > 0 && Draw.inside(mx, my, toolImportX, toolY, toolImportW, TOOL_H)) {
@@ -2846,7 +2845,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 					}
 					if (canDraw && i == cards - 1 - (canImport ? 1 : 0)) {
 						// Zeichnen: mit dem, was gerade gewaehlt ist, als Vorlage.
-						this.client.setScreen(new EditorScreen(this, cur, StudioIndex.selected(cur), itemNames[selected]));
+						this.minecraft.setScreen(new EditorScreen(this, cur, StudioIndex.selected(cur), itemNames[selected]));
 						return true;
 					}
 					PackScanner.Variant v = i == 0 ? null : vs.get(i - 1);
@@ -2889,24 +2888,24 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	public boolean keyPressed(KeyInput input) {
+	public boolean keyPressed(KeyEvent input) {
 		// Strg+V selbst erkennen, fuer beide Felder - zusaetzlich zu
 		// Minecrafts isPaste() wird direkt nachgesehen, ob Strg gedrueckt ist.
 		if (pasteKey(input)) {
-			String clip = this.client == null ? null : this.client.keyboard.getClipboard();
+			String clip = this.minecraft == null ? null : this.minecraft.keyboardHandler.getClipboard();
 			if (dialog == Dialog.NAME) {
 				nameField.paste(clip);
 				return true;
 			}
 			if (dialog == Dialog.NONE && search.focused() && clip != null) {
 				String clean = clip.replaceAll("\\p{Cntrl}+", " ");
-				clean.codePoints().forEach(cp -> search.charTyped(new CharInput(cp, 0)));
+				clean.codePoints().forEach(cp -> search.charTyped(new CharacterEvent(cp, 0)));
 				buildRows();
 				return true;
 			}
 		}
 		if (dialog != Dialog.NONE) {
-			int key = input.getKeycode();
+			int key = input.input();
 			if (key == GLFW.GLFW_KEY_ESCAPE) {
 				if (dialog != Dialog.WORKING) {
 					dialog = Dialog.NONE;
@@ -2937,18 +2936,18 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	/** V mit Strg - ueber die Tastenbits ODER den Zustand der Strg-Tasten. */
-	private boolean pasteKey(KeyInput input) {
-		if (input.key() != GLFW.GLFW_KEY_V || this.client == null) {
+	private boolean pasteKey(KeyEvent input) {
+		if (input.key() != GLFW.GLFW_KEY_V || this.minecraft == null) {
 			return false;
 		}
 		boolean ctrl = (input.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0
-			|| InputUtil.isKeyPressed(this.client.getWindow(), GLFW.GLFW_KEY_LEFT_CONTROL)
-			|| InputUtil.isKeyPressed(this.client.getWindow(), GLFW.GLFW_KEY_RIGHT_CONTROL);
+			|| InputConstants.isKeyDown(this.minecraft.getWindow(), GLFW.GLFW_KEY_LEFT_CONTROL)
+			|| InputConstants.isKeyDown(this.minecraft.getWindow(), GLFW.GLFW_KEY_RIGHT_CONTROL);
 		return ctrl;
 	}
 
 	@Override
-	public boolean charTyped(CharInput input) {
+	public boolean charTyped(CharacterEvent input) {
 		if (dialog != Dialog.NONE) {
 			if (dialog == Dialog.NAME) {
 				nameField.charTyped(input);

@@ -7,19 +7,7 @@ import com.lumitier.lumilib.client.Ui;
 import com.lumitier.resourcepackstudio.ResourcePackStudio;
 import com.lumitier.resourcepackstudio.scan.PackScanner;
 import com.lumitier.resourcepackstudio.scan.StudioItem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.resource.InputSupplier;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import com.mojang.blaze3d.platform.NativeImage;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.InputStream;
@@ -33,6 +21,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.IoSupplier;
 
 /**
  * Pixel-Editor fuer Texturen.
@@ -126,13 +126,13 @@ public final class EditorScreen extends Screen {
 
 	/** Was auf dem Bildschirm zu sehen ist: eine Kopie des aktuellen Bilds. */
 	private NativeImage view;
-	private NativeImageBackedTexture viewTexture;
-	private final Identifier viewId = Identifier.of(ResourcePackStudio.MOD_ID, "editor/canvas");
+	private DynamicTexture viewTexture;
+	private final Identifier viewId = Identifier.fromNamespaceAndPath(ResourcePackStudio.MOD_ID, "editor/canvas");
 	private boolean viewDirty = true;
 
 	private NativeImage sv;
-	private NativeImageBackedTexture svTexture;
-	private final Identifier svId = Identifier.of(ResourcePackStudio.MOD_ID, "editor/sv");
+	private DynamicTexture svTexture;
+	private final Identifier svId = Identifier.fromNamespaceAndPath(ResourcePackStudio.MOD_ID, "editor/sv");
 	private float svHue = -1.0F;
 
 	private Tool tool = Tool.PEN;
@@ -191,7 +191,7 @@ public final class EditorScreen extends Screen {
 	private static final int TOOL_W = 32;
 
 	public EditorScreen(Screen parent, StudioItem item, PackScanner.Variant start, String name) {
-		super(Text.translatable("resourcepackstudio.editor.title"));
+		super(Component.translatable("resourcepackstudio.editor.title"));
 		this.parent = parent;
 		this.item = item;
 		this.title = name;
@@ -216,7 +216,7 @@ public final class EditorScreen extends Screen {
 					NativeImage part = new NativeImage(w, w, true);
 					for (int y = 0; y < w; y++) {
 						for (int x = 0; x < w; x++) {
-							part.setColorArgb(x, y, img.getColorArgb(x, f * w + y));
+							part.setPixel(x, y, img.getPixel(x, f * w + y));
 						}
 					}
 					frames.add(part);
@@ -233,8 +233,8 @@ public final class EditorScreen extends Screen {
 		setPrimary(0xFF000000);
 
 		this.sv = new NativeImage(64, 64, true);
-		this.svTexture = new NativeImageBackedTexture(() -> "Resource Pack Studio colour field", sv);
-		MinecraftClient.getInstance().getTextureManager().registerTexture(svId, svTexture);
+		this.svTexture = new DynamicTexture(() -> "Resource Pack Studio colour field", sv);
+		Minecraft.getInstance().getTextureManager().register(svId, svTexture);
 	}
 
 	/** "particle/explosion_3" -> "4" (Partikel), "block/oak_log_top" -> "oak log top". */
@@ -259,7 +259,7 @@ public final class EditorScreen extends Screen {
 		NativeImage img = new NativeImage(w, h, true);
 		for (int y = 0; y < h; y++) {
 			for (int x = 0; x < w; x++) {
-				img.setColorArgb(x, y, 0);
+				img.setPixel(x, y, 0);
 			}
 		}
 		return img;
@@ -312,9 +312,9 @@ public final class EditorScreen extends Screen {
 					return null;
 				}
 			}
-			InputSupplier<InputStream> in = MinecraftClient.getInstance().getDefaultResourcePack()
-				.open(ResourceType.CLIENT_RESOURCES,
-					Identifier.ofVanilla("textures/" + item.parts().get(part).modern() + ".png" + suffix));
+			IoSupplier<InputStream> in = Minecraft.getInstance().getVanillaPackResources()
+				.getResource(PackType.CLIENT_RESOURCES,
+					Identifier.withDefaultNamespace("textures/" + item.parts().get(part).modern() + ".png" + suffix));
 			if (in != null) {
 				try (InputStream s = in.get()) {
 					return s.readAllBytes();
@@ -388,13 +388,13 @@ public final class EditorScreen extends Screen {
 						NativeImage src = frames.get(f);
 						for (int y = 0; y < w; y++) {
 							for (int x = 0; x < w; x++) {
-								joined.setColorArgb(x, f * w + y, src.getColorArgb(x, y));
+								joined.setPixel(x, f * w + y, src.getPixel(x, y));
 							}
 						}
 					}
 					Path file = drawingFile(item, 0);
 					Files.createDirectories(file.getParent());
-					joined.writeTo(file);
+					joined.writeToFile(file);
 					if (stripMeta != null) {
 						Files.write(file.resolveSibling(file.getFileName() + ".mcmeta"), stripMeta);
 					}
@@ -403,24 +403,24 @@ public final class EditorScreen extends Screen {
 				for (int i = 0; i < frames.size(); i++) {
 					Path file = drawingFile(item, i);
 					Files.createDirectories(file.getParent());
-					frames.get(i).writeTo(file);
+					frames.get(i).writeToFile(file);
 				}
 			}
 			StudioIndex.selectAfterScan(item.id(), pack);
 			StudioIndex.rescan();
-			MinecraftClient.getInstance().setScreen(parent);
+			Minecraft.getInstance().setScreen(parent);
 		} catch (Exception e) {
 			ResourcePackStudio.LOGGER.error("[Resource Pack Studio] Could not save the drawing.", e);
-			message = Text.translatable("resourcepackstudio.editor.save_failed").getString();
+			message = Component.translatable("resourcepackstudio.editor.save_failed").getString();
 			messageWarn = true;
 		}
 	}
 
 	@Override
 	public void removed() {
-		var tm = MinecraftClient.getInstance().getTextureManager();
-		tm.destroyTexture(viewId);
-		tm.destroyTexture(svId);
+		var tm = Minecraft.getInstance().getTextureManager();
+		tm.release(viewId);
+		tm.release(svId);
 		for (NativeImage img : frames) {
 			img.close();
 		}
@@ -428,12 +428,12 @@ public final class EditorScreen extends Screen {
 	}
 
 	@Override
-	public void close() {
-		MinecraftClient.getInstance().setScreen(parent);
+	public void onClose() {
+		Minecraft.getInstance().setScreen(parent);
 	}
 
 	@Override
-	public boolean shouldPause() {
+	public boolean isPauseScreen() {
 		return false;
 	}
 
@@ -539,7 +539,7 @@ public final class EditorScreen extends Screen {
 				if (i++ % step != 0) {
 					continue;
 				}
-				int c = img.getColorArgb(x, y);
+				int c = img.getPixel(x, y);
 				if ((c >>> 24) != 0) {
 					count.merge(c, 1, Integer::sum);
 				}
@@ -559,13 +559,13 @@ public final class EditorScreen extends Screen {
 
 	private void syncView() {
 		NativeImage img = cur();
-		var tm = MinecraftClient.getInstance().getTextureManager();
+		var tm = Minecraft.getInstance().getTextureManager();
 		if (view == null || view.getWidth() != img.getWidth() || view.getHeight() != img.getHeight()) {
 			// Andere Groesse: neue Textur. destroyTexture schliesst auch das alte Bild.
-			tm.destroyTexture(viewId);
+			tm.release(viewId);
 			view = new NativeImage(img.getWidth(), img.getHeight(), true);
-			viewTexture = new NativeImageBackedTexture(() -> "Resource Pack Studio editor", view);
-			tm.registerTexture(viewId, viewTexture);
+			viewTexture = new DynamicTexture(() -> "Resource Pack Studio editor", view);
+			tm.register(viewId, viewTexture);
 		}
 		view.copyFrom(img);
 		viewTexture.upload();
@@ -578,7 +578,7 @@ public final class EditorScreen extends Screen {
 		}
 		for (int y = 0; y < 64; y++) {
 			for (int x = 0; x < 64; x++) {
-				sv.setColorArgb(x, y, hsvToRgb(hue, x / 63.0F, 1.0F - y / 63.0F));
+				sv.setPixel(x, y, hsvToRgb(hue, x / 63.0F, 1.0F - y / 63.0F));
 			}
 		}
 		svTexture.upload();
@@ -599,7 +599,7 @@ public final class EditorScreen extends Screen {
 	}
 
 	@Override
-	public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+	public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
 		super.render(ctx, mouseX, mouseY, delta);
 		hits.clear();
 		tooltip = null;
@@ -620,8 +620,8 @@ public final class EditorScreen extends Screen {
 
 		// Kopf: Titel links, rechts Rueckgaengig, Wiederholen, Raster, Spiegeln.
 		int headH = 26;
-		Ui.drawCenteredIn(ctx, this.textRenderer,
-			Ui.bold(Ui.fitBold(this.textRenderer, title, pw / 2)), px + pad, py + 4, headH,
+		Ui.drawCenteredIn(ctx, this.font,
+			Ui.bold(Ui.fitBold(this.font, title, pw / 2)), px + pad, py + 4, headH,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT);
 		int hx = px + pw - pad;
 		hx = headButton(ctx, hx, py + 4 + (headH - BTN_H) / 2, "mirror", mirror, mouseX, mouseY, 10);
@@ -656,19 +656,19 @@ public final class EditorScreen extends Screen {
 		renderRight(ctx, mouseX, mouseY);
 
 		if (tooltip != null) {
-			int tw = Ui.widthSmall(this.textRenderer, tooltip) + 12;
+			int tw = Ui.widthSmall(this.font, tooltip) + 12;
 			int tx = Math.min(tooltipX + 10, this.width - tw - 4);
 			int ty = tooltipY + 12;
 			Surface.row(ctx, tx, ty, tw, 16, Theme.PANEL | 0xFF000000);
 			Draw.roundedOutline(ctx, tx, ty, tw, 16, 3, Theme.DIVIDER);
-			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(tooltip), tx + 6, ty, 16,
+			Ui.drawCenteredIn(ctx, this.font, Ui.small(tooltip), tx + 6, ty, 16,
 				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT);
 		}
 	}
 
-	private int headButton(DrawContext ctx, int right, int y, String key, boolean on, int mx, int my, int action) {
-		String label = Text.translatable("resourcepackstudio.editor." + key).getString();
-		int w = Ui.width(this.textRenderer, label) + 16;
+	private int headButton(GuiGraphics ctx, int right, int y, String key, boolean on, int mx, int my, int action) {
+		String label = Component.translatable("resourcepackstudio.editor." + key).getString();
+		int w = Ui.width(this.font, label) + 16;
 		int x = right - w;
 		boolean off = (action == 12 && redo.isEmpty()) || (action == 13 && undo.isEmpty());
 		button(ctx, x, y, w, BTN_H, label, on, off, mx, my);
@@ -676,7 +676,7 @@ public final class EditorScreen extends Screen {
 		return x - GAP;
 	}
 
-	private void renderTools(DrawContext ctx, int mx, int my) {
+	private void renderTools(GuiGraphics ctx, int mx, int my) {
 		Tool[] tools = Tool.values();
 		int x = toolX + (TOOL_W - TOOL_BTN) / 2;
 		int y = toolY;
@@ -686,7 +686,7 @@ public final class EditorScreen extends Screen {
 			Surface.row(ctx, x, y, TOOL_BTN, TOOL_BTN, on ? Theme.TOGGLE_ON : hov ? Theme.FIELD_HOVER : Theme.FIELD);
 			glyph(ctx, GLYPHS[i], x + 2, y + 2, 2, on ? 0xFFFFFFFF : Theme.TEXT);
 			if (hov) {
-				tip(Text.translatable("resourcepackstudio.editor.tool." + tools[i].name().toLowerCase(Locale.ROOT)).getString()
+				tip(Component.translatable("resourcepackstudio.editor.tool." + tools[i].name().toLowerCase(Locale.ROOT)).getString()
 					+ "  (" + tools[i].keyName + ")", mx, my);
 			}
 			hits.add(new int[] {x, y, TOOL_BTN, TOOL_BTN, 100 + i});
@@ -699,11 +699,11 @@ public final class EditorScreen extends Screen {
 		smallButton(ctx, bx, y, TOOL_BTN, 14, "+", mx, my, 20);
 		y += 16;
 		String size = brush + "px";
-		int sw = Ui.widthSmall(this.textRenderer, size);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(size), toolX + (TOOL_W - sw) / 2, y, 14,
+		int sw = Ui.widthSmall(this.font, size);
+		Ui.drawCenteredIn(ctx, this.font, Ui.small(size), toolX + (TOOL_W - sw) / 2, y, 14,
 			Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_MUTED);
 		if (Draw.inside(mx, my, toolX, y, TOOL_W, 14)) {
-			tip(Text.translatable("resourcepackstudio.editor.brush").getString() + "  ([ ])", mx, my);
+			tip(Component.translatable("resourcepackstudio.editor.brush").getString() + "  ([ ])", mx, my);
 		}
 		y += 16;
 		smallButton(ctx, bx, y, TOOL_BTN, 14, "-", mx, my, 21);
@@ -718,13 +718,13 @@ public final class EditorScreen extends Screen {
 				Draw.dot(ctx, bx + 12, y + 12, 6, c);
 			}
 			if (hov) {
-				tip(Text.translatable("resourcepackstudio.editor.filled").getString(), mx, my);
+				tip(Component.translatable("resourcepackstudio.editor.filled").getString(), mx, my);
 			}
 			hits.add(new int[] {bx, y, TOOL_BTN, TOOL_BTN, 22});
 		}
 	}
 
-	private void renderCanvas(DrawContext ctx, int mx, int my) {
+	private void renderCanvas(GuiGraphics ctx, int mx, int my) {
 		NativeImage img = cur();
 		int iw = img.getWidth();
 		int ih = img.getHeight();
@@ -747,7 +747,7 @@ public final class EditorScreen extends Screen {
 					light ? 0xFF3A3D44 : 0xFF2C2F35);
 			}
 		}
-		ctx.drawTexture(RenderPipelines.GUI_TEXTURED, viewId, ox, oy, 0.0F, 0.0F, dw, dh, iw, ih, iw, ih);
+		ctx.blit(RenderPipelines.GUI_TEXTURED, viewId, ox, oy, 0.0F, 0.0F, dw, dh, iw, ih, iw, ih);
 
 		// Raster ab 6-fachem Zoom.
 		if (grid && zoom >= 6) {
@@ -785,15 +785,15 @@ public final class EditorScreen extends Screen {
 		Draw.roundedOutline(ctx, vx, vy, vw, vh, 3, Theme.DIVIDER);
 	}
 
-	private void renderFrames(DrawContext ctx, int x, int y, int w, int mx, int my) {
-		String label = Text.translatable(item.particle() || strip
+	private void renderFrames(GuiGraphics ctx, int x, int y, int w, int mx, int my) {
+		String label = Component.translatable(item.particle() || strip
 			? "resourcepackstudio.editor.frames" : "resourcepackstudio.editor.parts").getString();
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(label), x, y, BTN_H,
+		Ui.drawCenteredIn(ctx, this.font, Ui.small(label), x, y, BTN_H,
 			Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_MUTED);
-		int bx = x + Ui.widthSmall(this.textRenderer, label) + 8;
+		int bx = x + Ui.widthSmall(this.font, label) + 8;
 		for (int i = 0; i < frames.size(); i++) {
 			String n = frameNames.get(i);
-			int bw = Math.max(BTN_H + 2, Ui.width(this.textRenderer, n) + 12);
+			int bw = Math.max(BTN_H + 2, Ui.width(this.font, n) + 12);
 			if (bx + bw > x + w) {
 				break;
 			}
@@ -803,7 +803,7 @@ public final class EditorScreen extends Screen {
 		}
 	}
 
-	private void renderStatus(DrawContext ctx, int x, int y, int mx, int my) {
+	private void renderStatus(GuiGraphics ctx, int x, int y, int mx, int my) {
 		NativeImage img = cur();
 		StringBuilder sb = new StringBuilder();
 		int[] p = pixelAt(mx, my);
@@ -815,11 +815,11 @@ public final class EditorScreen extends Screen {
 		if (!message.isEmpty()) {
 			sb.append("    ").append(message);
 		}
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, sb.toString(), vw)),
+		Ui.drawTop(ctx, this.font, Ui.small(Ui.fitSmall(this.font, sb.toString(), vw)),
 			x, y, Ui.TOP_SMALL, messageWarn ? Theme.WARN : Theme.TEXT_FAINT);
 	}
 
-	private void renderRight(DrawContext ctx, int mx, int my) {
+	private void renderRight(GuiGraphics ctx, int mx, int my) {
 		int x = rightX;
 		int w = rightW;
 		int y = vy;
@@ -827,7 +827,7 @@ public final class EditorScreen extends Screen {
 		// Farbfeld (Saettigung waagrecht, Helligkeit senkrecht) und rechts der Farbton.
 		int fieldW = w - 22;
 		int fieldH = 84;
-		ctx.drawTexture(RenderPipelines.GUI_TEXTURED, svId, x, y, 0.0F, 0.0F, fieldW, fieldH, 64, 64, 64, 64);
+		ctx.blit(RenderPipelines.GUI_TEXTURED, svId, x, y, 0.0F, 0.0F, fieldW, fieldH, 64, 64, 64, 64);
 		Draw.roundedOutline(ctx, x - 1, y - 1, fieldW + 2, fieldH + 2, 1, Theme.DIVIDER);
 		int sxp = x + Math.round(sat * (fieldW - 1));
 		int syp = y + Math.round((1.0F - val) * (fieldH - 1));
@@ -858,7 +858,7 @@ public final class EditorScreen extends Screen {
 		Draw.roundedOutline(ctx, ax - 2, y - 2, 5, 14, 1, 0xFFFFFFFF);
 		hits.add(new int[] {x, y, aw, 10, 402});
 		if (Draw.inside(mx, my, x, y, aw, 10)) {
-			tip(Text.translatable("resourcepackstudio.editor.alpha").getString() + "  " + Math.round((primary >>> 24) / 2.55F) + " %", mx, my);
+			tip(Component.translatable("resourcepackstudio.editor.alpha").getString() + "  " + Math.round((primary >>> 24) / 2.55F) + " %", mx, my);
 		}
 		y += 16;
 
@@ -868,7 +868,7 @@ public final class EditorScreen extends Screen {
 		swatch(ctx, x, y, 22, primary);
 		hits.add(new int[] {x, y, 28, 28, 403});
 		if (Draw.inside(mx, my, x, y, 28, 28)) {
-			tip(Text.translatable("resourcepackstudio.editor.swap").getString() + "  (X)", mx, my);
+			tip(Component.translatable("resourcepackstudio.editor.swap").getString() + "  (X)", mx, my);
 		}
 		int fx = x + 36;
 		int fw = w - 36;
@@ -876,7 +876,7 @@ public final class EditorScreen extends Screen {
 		boolean hov = Draw.inside(mx, my, fx, y + 5, fw, fh);
 		Surface.row(ctx, fx, y + 5, fw, fh, hexFocus ? Theme.FIELD_FOCUS : hov ? Theme.FIELD_HOVER : Theme.FIELD);
 		String shown = "#" + hexText + (hexFocus && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(shown), fx + 6, y + 5, fh,
+		Ui.drawCenteredIn(ctx, this.font, Ui.text(shown), fx + 6, y + 5, fh,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, hexFocus ? Theme.TEXT : Theme.TEXT_MUTED);
 		hits.add(new int[] {fx, y + 5, fw, fh, 404});
 		y += 34;
@@ -892,20 +892,20 @@ public final class EditorScreen extends Screen {
 		int bottom = py + ph - 10;
 		int by = bottom - BTN_H;
 		int half = (w - GAP) / 2;
-		button(ctx, x, by, half, BTN_H, Text.translatable("resourcepackstudio.create.cancel").getString(), false, false, mx, my);
+		button(ctx, x, by, half, BTN_H, Component.translatable("resourcepackstudio.create.cancel").getString(), false, false, mx, my);
 		hits.add(new int[] {x, by, half, BTN_H, 30});
-		button(ctx, x + half + GAP, by, half, BTN_H, Text.translatable("resourcepackstudio.editor.save").getString(), true, false, mx, my);
+		button(ctx, x + half + GAP, by, half, BTN_H, Component.translatable("resourcepackstudio.editor.save").getString(), true, false, mx, my);
 		hits.add(new int[] {x + half + GAP, by, half, BTN_H, 31});
 		by -= BTN_H + GAP;
-		button(ctx, x, by, half, BTN_H, Text.translatable("resourcepackstudio.editor.clear").getString(), false, false, mx, my);
+		button(ctx, x, by, half, BTN_H, Component.translatable("resourcepackstudio.editor.clear").getString(), false, false, mx, my);
 		hits.add(new int[] {x, by, half, BTN_H, 32});
 		if (Draw.inside(mx, my, x, by, half, BTN_H)) {
-			tip(Text.translatable("resourcepackstudio.editor.clear.tip").getString(), mx, my);
+			tip(Component.translatable("resourcepackstudio.editor.clear.tip").getString(), mx, my);
 		}
-		button(ctx, x + half + GAP, by, half, BTN_H, Text.translatable("resourcepackstudio.editor.hide").getString(), false, false, mx, my);
+		button(ctx, x + half + GAP, by, half, BTN_H, Component.translatable("resourcepackstudio.editor.hide").getString(), false, false, mx, my);
 		hits.add(new int[] {x + half + GAP, by, half, BTN_H, 33});
 		if (Draw.inside(mx, my, x + half + GAP, by, half, BTN_H)) {
-			tip(Text.translatable(item.particle()
+			tip(Component.translatable(item.particle()
 				? "resourcepackstudio.editor.hide.particle" : "resourcepackstudio.editor.hide.tip").getString(), mx, my);
 		}
 
@@ -919,13 +919,13 @@ public final class EditorScreen extends Screen {
 				button(ctx, rx, by, rw, BTN_H, Integer.toString(SIZES[i]), img.getWidth() == SIZES[i], false, mx, my);
 				hits.add(new int[] {rx, by, rw, BTN_H, 700 + i});
 			}
-			Ui.drawTop(ctx, this.textRenderer, Ui.small(Text.translatable("resourcepackstudio.editor.resolution").getString()),
+			Ui.drawTop(ctx, this.font, Ui.small(Component.translatable("resourcepackstudio.editor.resolution").getString()),
 				x, by - Ui.SMALL_H - 5, Ui.TOP_SMALL, Theme.TEXT_MUTED);
 		}
 	}
 
-	private int palette(DrawContext ctx, int x, int y, int w, String key, int[] colours, int action, int mx, int my) {
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(Text.translatable(key).getString()), x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
+	private int palette(GuiGraphics ctx, int x, int y, int w, String key, int[] colours, int action, int mx, int my) {
+		Ui.drawTop(ctx, this.font, Ui.small(Component.translatable(key).getString()), x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
 		y += Ui.SMALL_H + 5;
 		int cell = 13;
 		int per = Math.max(1, (w + 2) / (cell + 2));
@@ -946,7 +946,7 @@ public final class EditorScreen extends Screen {
 	}
 
 	/** Farbfeld mit Karomuster darunter, damit man Durchsichtiges sieht. */
-	private void swatch(DrawContext ctx, int x, int y, int s, int argb) {
+	private void swatch(GuiGraphics ctx, int x, int y, int s, int argb) {
 		if (s <= 0) {
 			return;
 		}
@@ -959,7 +959,7 @@ public final class EditorScreen extends Screen {
 		Draw.roundedOutline(ctx, x - 1, y - 1, s + 2, s + 2, 1, Theme.DIVIDER);
 	}
 
-	private void glyph(DrawContext ctx, String[] rows, int x, int y, int scale, int argb) {
+	private void glyph(GuiGraphics ctx, String[] rows, int x, int y, int scale, int argb) {
 		for (int r = 0; r < rows.length; r++) {
 			String row = rows[r];
 			for (int c = 0; c < row.length(); c++) {
@@ -970,16 +970,16 @@ public final class EditorScreen extends Screen {
 		}
 	}
 
-	private void button(DrawContext ctx, int x, int y, int w, int h, String label, boolean on, boolean off, int mx, int my) {
+	private void button(GuiGraphics ctx, int x, int y, int w, int h, String label, boolean on, boolean off, int mx, int my) {
 		boolean hov = !off && Draw.inside(mx, my, x, y, w, h);
 		Surface.row(ctx, x, y, w, h, on ? Theme.TOGGLE_ON : hov ? Theme.FIELD_HOVER : Theme.FIELD);
-		String t = Ui.fit(this.textRenderer, label, w - 6);
-		int tw = Ui.width(this.textRenderer, t);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(t), x + (w - tw) / 2, y, h,
+		String t = Ui.fit(this.font, label, w - 6);
+		int tw = Ui.width(this.font, t);
+		Ui.drawCenteredIn(ctx, this.font, Ui.text(t), x + (w - tw) / 2, y, h,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, on ? 0xFFFFFFFF : off ? Theme.TEXT_FAINT : Theme.TEXT);
 	}
 
-	private void smallButton(DrawContext ctx, int x, int y, int w, int h, String label, int mx, int my, int action) {
+	private void smallButton(GuiGraphics ctx, int x, int y, int w, int h, String label, int mx, int my, int action) {
 		button(ctx, x, y, w, h, label, false, false, mx, my);
 		hits.add(new int[] {x, y, w, h, action});
 	}
@@ -1017,7 +1017,7 @@ public final class EditorScreen extends Screen {
 	// ------------------------------------------------------------------
 
 	private static boolean down(int key) {
-		long win = MinecraftClient.getInstance().getWindow().getHandle();
+		long win = Minecraft.getInstance().getWindow().handle();
 		return GLFW.glfwGetKey(win, key) == GLFW.GLFW_PRESS;
 	}
 
@@ -1030,7 +1030,7 @@ public final class EditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseClicked(Click click, boolean doubled) {
+	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
 		double mx = click.x();
 		double my = click.y();
 		int button = click.button();
@@ -1058,7 +1058,7 @@ public final class EditorScreen extends Screen {
 		boolean right = button == GLFW.GLFW_MOUSE_BUTTON_RIGHT;
 		NativeImage img = cur();
 		if (tool == Tool.PICK || alt()) {
-			int c = img.getColorArgb(p[0], p[1]);
+			int c = img.getPixel(p[0], p[1]);
 			if (right) {
 				secondary = c;
 			} else {
@@ -1069,13 +1069,13 @@ public final class EditorScreen extends Screen {
 		paintColour = tool == Tool.ERASER ? 0 : right ? secondary : primary;
 		pushUndo(List.of(frame));
 		if (tool == Tool.FILL) {
-			int from = img.getColorArgb(p[0], p[1]);
+			int from = img.getPixel(p[0], p[1]);
 			if (shift()) {
 				replaceAll(from, paintColour);
 			} else {
 				floodFill(p[0], p[1], from, paintColour);
 				if (mirror) {
-					floodFill(img.getWidth() - 1 - p[0], p[1], img.getColorArgb(img.getWidth() - 1 - p[0], p[1]), paintColour);
+					floodFill(img.getWidth() - 1 - p[0], p[1], img.getPixel(img.getWidth() - 1 - p[0], p[1]), paintColour);
 				}
 			}
 			changed();
@@ -1127,7 +1127,7 @@ public final class EditorScreen extends Screen {
 				case 20 -> brush = Math.min(16, brush + 1);
 				case 21 -> brush = Math.max(1, brush - 1);
 				case 22 -> filledShapes = !filledShapes;
-				case 30 -> close();
+				case 30 -> onClose();
 				case 31 -> save();
 				case 32 -> {
 					pushUndo(List.of(frame));
@@ -1146,7 +1146,7 @@ public final class EditorScreen extends Screen {
 						clear(f);
 					}
 					changed();
-					message = Text.translatable("resourcepackstudio.editor.hidden").getString();
+					message = Component.translatable("resourcepackstudio.editor.hidden").getString();
 					messageWarn = false;
 				}
 				default -> {
@@ -1206,7 +1206,7 @@ public final class EditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseDragged(Click click, double dx, double dy) {
+	public boolean mouseDragged(MouseButtonEvent click, double dx, double dy) {
 		if (panning) {
 			panX += (float) dx;
 			panY += (float) dy;
@@ -1234,7 +1234,7 @@ public final class EditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseReleased(Click click) {
+	public boolean mouseReleased(MouseButtonEvent click) {
 		painting = false;
 		panning = false;
 		dragSv = 0;
@@ -1267,7 +1267,7 @@ public final class EditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean keyPressed(KeyInput input) {
+	public boolean keyPressed(KeyEvent input) {
 		int key = input.key();
 		boolean ctrl = (input.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0;
 		boolean sh = (input.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0;
@@ -1290,7 +1290,7 @@ public final class EditorScreen extends Screen {
 				return true;
 			}
 			if (input.isPaste()) {
-				String clip = MinecraftClient.getInstance().keyboard.getClipboard();
+				String clip = Minecraft.getInstance().keyboardHandler.getClipboard();
 				if (clip != null) {
 					hexText.setLength(0);
 					for (char c : clip.replace("#", "").trim().toCharArray()) {
@@ -1357,7 +1357,7 @@ public final class EditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean keyReleased(KeyInput input) {
+	public boolean keyReleased(KeyEvent input) {
 		if (input.key() == GLFW.GLFW_KEY_SPACE) {
 			spaceDown = false;
 		}
@@ -1365,17 +1365,17 @@ public final class EditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean charTyped(CharInput input) {
+	public boolean charTyped(CharacterEvent input) {
 		if (!hexFocus) {
 			// "#" schaltet das Raster um.
-			String s = input.asString();
+			String s = input.codepointAsString();
 			if ("#".equals(s)) {
 				grid = !grid;
 				return true;
 			}
 			return super.charTyped(input);
 		}
-		String s = input.asString();
+		String s = input.codepointAsString();
 		if (s != null) {
 			for (char c : s.toCharArray()) {
 				if (Character.digit(c, 16) >= 0 && hexText.length() < 8) {
@@ -1438,7 +1438,7 @@ public final class EditorScreen extends Screen {
 
 	private static void set(NativeImage img, int x, int y, int c) {
 		if (x >= 0 && y >= 0 && x < img.getWidth() && y < img.getHeight()) {
-			img.setColorArgb(x, y, c);
+			img.setPixel(x, y, c);
 		}
 	}
 
@@ -1563,10 +1563,10 @@ public final class EditorScreen extends Screen {
 			int[] p = q.poll();
 			int x = p[0];
 			int y = p[1];
-			if (x < 0 || y < 0 || x >= img.getWidth() || y >= img.getHeight() || img.getColorArgb(x, y) != from) {
+			if (x < 0 || y < 0 || x >= img.getWidth() || y >= img.getHeight() || img.getPixel(x, y) != from) {
 				continue;
 			}
-			img.setColorArgb(x, y, to);
+			img.setPixel(x, y, to);
 			q.add(new int[] {x + 1, y});
 			q.add(new int[] {x - 1, y});
 			q.add(new int[] {x, y + 1});
@@ -1579,8 +1579,8 @@ public final class EditorScreen extends Screen {
 		NativeImage img = cur();
 		for (int y = 0; y < img.getHeight(); y++) {
 			for (int x = 0; x < img.getWidth(); x++) {
-				if (img.getColorArgb(x, y) == from) {
-					img.setColorArgb(x, y, to);
+				if (img.getPixel(x, y) == from) {
+					img.setPixel(x, y, to);
 				}
 			}
 		}
@@ -1595,7 +1595,7 @@ public final class EditorScreen extends Screen {
 			for (int x = 0; x < w; x++) {
 				int sx = Math.floorMod(x - dx, w);
 				int sy = Math.floorMod(y - dy, h);
-				img.setColorArgb(x, y, dragBase[sy * w + sx]);
+				img.setPixel(x, y, dragBase[sy * w + sx]);
 			}
 		}
 		changed();
@@ -1604,7 +1604,7 @@ public final class EditorScreen extends Screen {
 	private static void clear(NativeImage img) {
 		for (int y = 0; y < img.getHeight(); y++) {
 			for (int x = 0; x < img.getWidth(); x++) {
-				img.setColorArgb(x, y, 0);
+				img.setPixel(x, y, 0);
 			}
 		}
 	}
@@ -1615,7 +1615,7 @@ public final class EditorScreen extends Screen {
 		int[] out = new int[w * h];
 		for (int y = 0; y < h; y++) {
 			for (int x = 0; x < w; x++) {
-				out[y * w + x] = img.getColorArgb(x, y);
+				out[y * w + x] = img.getPixel(x, y);
 			}
 		}
 		return out;
@@ -1625,7 +1625,7 @@ public final class EditorScreen extends Screen {
 		int w = img.getWidth();
 		for (int y = 0; y < img.getHeight(); y++) {
 			for (int x = 0; x < w; x++) {
-				img.setColorArgb(x, y, px[y * w + x]);
+				img.setPixel(x, y, px[y * w + x]);
 			}
 		}
 	}
@@ -1645,7 +1645,7 @@ public final class EditorScreen extends Screen {
 			NativeImage next = new NativeImage(size, size, true);
 			for (int y = 0; y < size; y++) {
 				for (int x = 0; x < size; x++) {
-					next.setColorArgb(x, y, src.getColorArgb(x * src.getWidth() / size, y * src.getHeight() / size));
+					next.setPixel(x, y, src.getPixel(x * src.getWidth() / size, y * src.getHeight() / size));
 				}
 			}
 			src.close();

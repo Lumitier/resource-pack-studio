@@ -4,11 +4,11 @@ import com.lumitier.lumilib.client.Draw;
 import com.lumitier.lumilib.client.Surface;
 import com.lumitier.lumilib.client.Theme;
 import com.lumitier.lumilib.client.Ui;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -40,7 +40,7 @@ final class NameField {
 		this.placeholder = placeholder;
 	}
 
-	void render(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h) {
+	void render(GuiGraphics ctx, Font tr, int x, int y, int w, int h) {
 		if (!Surface.glassCard(ctx, x, y, w, h, Theme.FIELD_FOCUS)) {
 			Surface.row(ctx, x, y, w, h, Theme.FIELD_FOCUS);
 		}
@@ -48,14 +48,14 @@ final class NameField {
 	}
 
 	/** Mit eigenen Farben - fuer den dunklen Dialog. Flaeche: deckend, kein Glas. */
-	void render(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
+	void render(GuiGraphics ctx, Font tr, int x, int y, int w, int h,
 	            int edge, int fill, int textColour, int placeholderColour) {
 		Surface.row(ctx, x - 1, y - 1, w + 2, h + 2, edge);
 		Surface.row(ctx, x, y, w, h, fill);
 		drawText(ctx, tr, x, y, w, h, textColour, placeholderColour);
 	}
 
-	private void drawText(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
+	private void drawText(GuiGraphics ctx, Font tr, int x, int y, int w, int h,
 	                      int textColour, int placeholderColour) {
 		int tx = x + 8;
 		int mid = y + h / 2;
@@ -78,14 +78,14 @@ final class NameField {
 	}
 
 	/** @return true, wenn die Taste verbraucht wurde. */
-	boolean keyPressed(KeyInput input) {
+	boolean keyPressed(KeyEvent input) {
 		// Strg+V: Zeilenumbrueche und Steuerzeichen werden zu Leerzeichen,
 		// abgeschnitten wird bei der Hoechstlaenge.
 		if (input.isPaste()) {
-			paste(MinecraftClient.getInstance().keyboard.getClipboard());
+			paste(Minecraft.getInstance().keyboardHandler.getClipboard());
 			return true;
 		}
-		if (input.getKeycode() == GLFW.GLFW_KEY_BACKSPACE) {
+		if (input.input() == GLFW.GLFW_KEY_BACKSPACE) {
 			if (text.length() > 0) {
 				text.setLength(text.length() - 1);
 			}
@@ -104,11 +104,11 @@ final class NameField {
 		text.append(clean, 0, Math.max(0, Math.min(room, clean.length())));
 	}
 
-	boolean charTyped(CharInput input) {
-		if (!input.isValidChar()) {
+	boolean charTyped(CharacterEvent input) {
+		if (!input.isAllowedChatCharacter()) {
 			return false;
 		}
-		String s = input.asString();
+		String s = input.codepointAsString();
 		if (s == null || s.isEmpty() || text.length() + s.length() > MAX) {
 			return false;
 		}

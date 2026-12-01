@@ -1,8 +1,6 @@
 package com.lumitier.resourcepackstudio.client;
 
 import com.lumitier.resourcepackstudio.ResourcePackStudio;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 
 import java.nio.file.Files;
 
@@ -13,10 +11,10 @@ import java.nio.file.Files;
  * Studio im LumiLib-Hub anmelden. Der Bericht scan-report.txt wird
  * weiterhin geschrieben - praktisch, wenn ein Pack fehlt.
  */
-public final class ResourcePackStudioClient implements ClientModInitializer {
+@net.neoforged.fml.common.Mod(value = "resourcepackstudio", dist = net.neoforged.api.distmarker.Dist.CLIENT)
+public final class ResourcePackStudioClient {
 
-	@Override
-	public void onInitializeClient() {
+	public ResourcePackStudioClient(net.neoforged.bus.api.IEventBus modBus, net.neoforged.fml.ModContainer container) {
 		try {
 			Files.createDirectories(ResourcePackStudio.packsDir());
 		} catch (Exception e) {
@@ -27,7 +25,16 @@ public final class ResourcePackStudioClient implements ClientModInitializer {
 		// ERST WENN DAS SPIEL STEHT: Die Suche liest Minecrafts eigene
 		// Item-Dateien, um alle Items zu finden. Beim Laden der Mods ist
 		// das Standard-Pack dafuer noch nicht sicher bereit.
-		ClientLifecycleEvents.CLIENT_STARTED.register(client -> StudioIndex.rescan());
+		// NeoForge hat kein "Client gestartet"-Ereignis wie Fabric. Der
+		// erste Tick kommt erst, wenn das Spiel steht - dort einmal suchen.
+		final boolean[] scanned = { false };
+		net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+			(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) -> {
+				if (!scanned[0]) {
+					scanned[0] = true;
+					StudioIndex.rescan();
+				}
+			});
 
 		try {
 			LumiLibCompat.register();
