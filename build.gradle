@@ -27,7 +27,7 @@ dependencies {
 	// LumiLib - ab Phase 2 Pflicht: Das Studio benutzt ihre Oberflaeche.
 	// transitive = false, sonst will Gradle LumiLibs eigene Abhaengigkeiten
 	// (YACL, Mod Menu ...) aufloesen und scheitert daran.
-	modImplementation("com.lumitier.lumilib:lumilib:2.0.0") { transitive = false }
+	modImplementation("com.lumitier.lumilib:lumilib:2.3.0") { transitive = false }
 }
 
 processResources {
@@ -54,3 +54,5 @@ jar {
 		rename { "${it}_${project.archives_base_name}" }
 	}
 }
+
+tasks.withType(JavaCompile).configureEach { options.compilerArgs += ["-Xmaxerrs", "5000"] }

@@ -7,8 +7,8 @@ import com.lumitier.lumilib.client.Ui;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
+import com.lumitier.lumilib.compat.CharInput;
+import com.lumitier.lumilib.compat.KeyInput;
 import org.lwjgl.glfw.GLFW;
 
 /**

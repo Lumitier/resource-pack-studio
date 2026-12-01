@@ -16,12 +16,12 @@ import com.lumitier.resourcepackstudio.scan.PackScanner;
 import com.lumitier.resourcepackstudio.scan.StudioItem;
 import com.lumitier.resourcepackstudio.scan.StudioItems;
 import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.Click;
+import com.lumitier.lumilib.compat.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
+import com.lumitier.lumilib.compat.CharInput;
+import com.lumitier.lumilib.compat.KeyInput;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
@@ -2942,8 +2942,8 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			return false;
 		}
 		boolean ctrl = (input.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0
-			|| InputUtil.isKeyPressed(this.client.getWindow(), GLFW.GLFW_KEY_LEFT_CONTROL)
-			|| InputUtil.isKeyPressed(this.client.getWindow(), GLFW.GLFW_KEY_RIGHT_CONTROL);
+			|| InputUtil.isKeyPressed(this.client.getWindow().getHandle(), GLFW.GLFW_KEY_LEFT_CONTROL)
+			|| InputUtil.isKeyPressed(this.client.getWindow().getHandle(), GLFW.GLFW_KEY_RIGHT_CONTROL);
 		return ctrl;
 	}
 

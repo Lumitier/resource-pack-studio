@@ -9,11 +9,11 @@ import com.lumitier.resourcepackstudio.scan.PackScanner;
 import com.lumitier.resourcepackstudio.scan.StudioItem;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.Click;
+import com.lumitier.lumilib.compat.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
+import com.lumitier.lumilib.compat.CharInput;
+import com.lumitier.lumilib.compat.KeyInput;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.resource.InputSupplier;
@@ -1029,8 +1029,7 @@ public final class EditorScreen extends Screen {
 		return down(GLFW.GLFW_KEY_LEFT_ALT) || down(GLFW.GLFW_KEY_RIGHT_ALT);
 	}
 
-	@Override
-	public boolean mouseClicked(Click click, boolean doubled) {
+	private boolean onMouseClicked(Click click, boolean doubled) {
 		double mx = click.x();
 		double my = click.y();
 		int button = click.button();
@@ -1053,7 +1052,7 @@ public final class EditorScreen extends Screen {
 
 		int[] p = pixelAt(mx, my);
 		if (p == null || (button != GLFW.GLFW_MOUSE_BUTTON_LEFT && button != GLFW.GLFW_MOUSE_BUTTON_RIGHT)) {
-			return super.mouseClicked(click, doubled);
+			return super.mouseClicked(click.x(), click.y(), click.button());
 		}
 		boolean right = button == GLFW.GLFW_MOUSE_BUTTON_RIGHT;
 		NativeImage img = cur();
@@ -1205,8 +1204,7 @@ public final class EditorScreen extends Screen {
 		return Math.max(0.0F, Math.min(1.0F, f));
 	}
 
-	@Override
-	public boolean mouseDragged(Click click, double dx, double dy) {
+	private boolean onMouseDragged(Click click, double dx, double dy) {
 		if (panning) {
 			panX += (float) dx;
 			panY += (float) dy;
@@ -1230,17 +1228,16 @@ public final class EditorScreen extends Screen {
 			}
 			return true;
 		}
-		return super.mouseDragged(click, dx, dy);
+		return super.mouseDragged(click.x(), click.y(), click.button(), dx, dy);
 	}
 
-	@Override
-	public boolean mouseReleased(Click click) {
+	private boolean onMouseReleased(Click click) {
 		painting = false;
 		panning = false;
 		dragSv = 0;
 		dragBase = null;
 		lastPx = lastPy = -1;
-		return super.mouseReleased(click);
+		return super.mouseReleased(click.x(), click.y(), click.button());
 	}
 
 	@Override
@@ -1266,8 +1263,7 @@ public final class EditorScreen extends Screen {
 		return true;
 	}
 
-	@Override
-	public boolean keyPressed(KeyInput input) {
+	private boolean onKeyPressed(KeyInput input) {
 		int key = input.key();
 		boolean ctrl = (input.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0;
 		boolean sh = (input.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0;
@@ -1353,19 +1349,17 @@ public final class EditorScreen extends Screen {
 				return true;
 			}
 		}
-		return super.keyPressed(input);
+		return super.keyPressed(input.key(), input.scancode(), input.modifiers());
 	}
 
-	@Override
-	public boolean keyReleased(KeyInput input) {
+	private boolean onKeyReleased(KeyInput input) {
 		if (input.key() == GLFW.GLFW_KEY_SPACE) {
 			spaceDown = false;
 		}
-		return super.keyReleased(input);
+		return super.keyReleased(input.key(), input.scancode(), input.modifiers());
 	}
 
-	@Override
-	public boolean charTyped(CharInput input) {
+	private boolean onCharTyped(CharInput input) {
 		if (!hexFocus) {
 			// "#" schaltet das Raster um.
 			String s = input.asString();
@@ -1373,7 +1367,7 @@ public final class EditorScreen extends Screen {
 				grid = !grid;
 				return true;
 			}
-			return super.charTyped(input);
+			return super.charTyped((char) input.codepoint(), input.modifiers());
 		}
 		String s = input.asString();
 		if (s != null) {
@@ -1709,5 +1703,40 @@ public final class EditorScreen extends Screen {
 		if (resized) {
 			fit();
 		}
+	}
+
+	// 1.21.8 hat noch keine Eingabe-Records (Click, KeyInput, CharInput).
+	// Die alten Aufrufe werden hier in die Records von LumiLib uebersetzt,
+	// damit der Rest des Codes gleich bleibt wie auf 1.21.11.
+	// Doppelklick meldet 1.21.8 nicht - "doubled" ist hier immer false.
+
+	@Override
+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		return onMouseClicked(new Click(mouseX, mouseY, button), false);
+	}
+
+	@Override
+	public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+		return onMouseDragged(new Click(mouseX, mouseY, button), dx, dy);
+	}
+
+	@Override
+	public boolean mouseReleased(double mouseX, double mouseY, int button) {
+		return onMouseReleased(new Click(mouseX, mouseY, button));
+	}
+
+	@Override
+	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+		return onKeyPressed(new KeyInput(keyCode, scanCode, modifiers));
+	}
+
+	@Override
+	public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+		return onKeyReleased(new KeyInput(keyCode, scanCode, modifiers));
+	}
+
+	@Override
+	public boolean charTyped(char chr, int modifiers) {
+		return onCharTyped(new CharInput(chr, modifiers));
 	}
 }

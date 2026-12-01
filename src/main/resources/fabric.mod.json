@@ -22,10 +22,10 @@
   },
   "depends": {
     "fabricloader": ">=0.20.1",
-    "minecraft": "~1.21.11",
+    "minecraft": ">=1.21.8 <1.21.9",
     "java": ">=21",
     "fabric-api": "*",
-    "lumilib": ">=1.5.4"
+    "lumilib": ">=2.3.0"
   },
   "suggests": {
     "skyboxify": "*"
