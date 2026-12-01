@@ -9,16 +9,6 @@ import com.lumitier.resourcepackstudio.scan.EntityModels;
 import com.lumitier.resourcepackstudio.scan.LegacyBlocks;
 import com.lumitier.resourcepackstudio.scan.StudioItem;
 import com.lumitier.resourcepackstudio.scan.StudioItems;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.resource.InputSupplier;
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
-
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -28,6 +18,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 
 /**
  * Ermittelt ALLE flachen Items des Spiels - also alles, was im Inventar als
@@ -69,9 +68,9 @@ public final class ItemDiscovery {
 			known.add(it.id());
 		}
 
-		ResourcePack pack;
+		PackResources pack;
 		try {
-			pack = MinecraftClient.getInstance().getDefaultResourcePack();
+			pack = Minecraft.getInstance().getVanillaPackResources().fullResources();
 		} catch (Throwable e) {
 			pack = null;
 		}
@@ -84,11 +83,11 @@ public final class ItemDiscovery {
 		Set<List<String>> seenSpecial = new HashSet<>();
 		Map<String, int[]> tints = new HashMap<>();
 		int cubes = 0;
-		for (Item item : Registries.ITEM) {
+		for (Item item : BuiltInRegistries.ITEM) {
 			if (item == Items.AIR) {
 				continue;
 			}
-			Identifier id = Registries.ITEM.getId(item);
+			Identifier id = BuiltInRegistries.ITEM.getKey(item);
 			if (!Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace())) {
 				continue;
 			}
@@ -179,7 +178,7 @@ public final class ItemDiscovery {
 		}
 		// Wie Minecraft: Temperatur 0,5 und Niederschlag 1,0 aus der
 		// Farbtabelle des Spiels. Vor dem Laden liefert sie Magenta.
-		int c = net.minecraft.world.biome.GrassColors.getColor(0.5, 1.0);
+		int c = net.minecraft.world.level.GrassColor.get(0.5, 1.0);
 		return c == 0xFFFF00FF ? GRASS_FALLBACK : (c | 0xFF000000);
 	}
 
@@ -189,8 +188,8 @@ public final class ItemDiscovery {
 	 * (Standardfarbe, Leder). Alles andere (Trank, Karte, Feuerwerk) bleibt
 	 * weiss - dort ist die Farbe nicht fest.
 	 */
-	private static int[] readTints(ResourcePack pack, String itemId) throws Exception {
-		JsonElement def = read(pack, Identifier.ofVanilla("items/" + itemId + ".json"));
+	private static int[] readTints(PackResources pack, String itemId) throws Exception {
+		JsonElement def = read(pack, Identifier.withDefaultNamespace("items/" + itemId + ".json"));
 		JsonArray arr = findTints(def, 0);
 		if (arr == null || arr.isEmpty()) {
 			return null;
@@ -248,8 +247,8 @@ public final class ItemDiscovery {
 	 * Bild eines Items relativ zu textures/ ("item/apple"), oder null, wenn
 	 * es kein flaches Item ist.
 	 */
-	private static String flatTexture(ResourcePack pack, String itemId) throws Exception {
-		JsonElement def = read(pack, Identifier.ofVanilla("items/" + itemId + ".json"));
+	private static String flatTexture(PackResources pack, String itemId) throws Exception {
+		JsonElement def = read(pack, Identifier.withDefaultNamespace("items/" + itemId + ".json"));
 		if (def == null || !def.isJsonObject()) {
 			return null;
 		}
@@ -259,7 +258,7 @@ public final class ItemDiscovery {
 			if (mid == null) {
 				return null;
 			}
-			JsonElement m = read(pack, Identifier.of(mid.getNamespace(), "models/" + mid.getPath() + ".json"));
+			JsonElement m = read(pack, Identifier.fromNamespaceAndPath(mid.getNamespace(), "models/" + mid.getPath() + ".json"));
 			if (m == null || !m.isJsonObject()) {
 				return null;
 			}
@@ -286,10 +285,10 @@ public final class ItemDiscovery {
 	 * Ein Eintrag pro Datei - Packs ersetzen Sounds dateiweise. Gruppe ist
 	 * der oberste Ordner (damage, entity, random ...).
 	 */
-	private static int addSounds(ResourcePack pack, List<StudioItem> out) {
+	private static int addSounds(PackResources pack, List<StudioItem> out) {
 		java.util.TreeSet<String> paths = new java.util.TreeSet<>();
 		try {
-			pack.findResources(ResourceType.CLIENT_RESOURCES, Identifier.DEFAULT_NAMESPACE, "sounds",
+			pack.listResources(PackType.CLIENT_RESOURCES, Identifier.DEFAULT_NAMESPACE, "sounds",
 				(id, supplier) -> {
 					String p = id.getPath();
 					if (p.endsWith(".ogg")) {
@@ -336,12 +335,12 @@ public final class ItemDiscovery {
 	 * (particle/particles.png) - das passt nicht auf einzelne Bilder und
 	 * bleibt daher unter Texturen.
 	 */
-	private static int addParticles(ResourcePack pack, List<StudioItem> out) {
+	private static int addParticles(PackResources pack, List<StudioItem> out) {
 		// Bilderfolge (Pfade, durch Komma verbunden) -> Partikelnamen.
 		java.util.TreeMap<String, java.util.TreeSet<String>> bySet = new java.util.TreeMap<>();
 		java.util.Map<String, List<String>> frames = new HashMap<>();
 		try {
-			pack.findResources(ResourceType.CLIENT_RESOURCES, Identifier.DEFAULT_NAMESPACE, "particles",
+			pack.listResources(PackType.CLIENT_RESOURCES, Identifier.DEFAULT_NAMESPACE, "particles",
 				(id, supplier) -> {
 					String p = id.getPath();
 					if (!p.endsWith(".json")) {
@@ -402,11 +401,11 @@ public final class ItemDiscovery {
 	 * (block/fire_1, fire_0). Wer es hier waehlt, aendert beides - so ist es
 	 * auch im Spiel.
 	 */
-	private static int addHud(ResourcePack pack, List<StudioItem> out) {
+	private static int addHud(PackResources pack, List<StudioItem> out) {
 		java.util.TreeSet<String> paths = new java.util.TreeSet<>();
 		java.util.Set<String> all = new HashSet<>();
 		try {
-			pack.findResources(ResourceType.CLIENT_RESOURCES, Identifier.DEFAULT_NAMESPACE, "textures",
+			pack.listResources(PackType.CLIENT_RESOURCES, Identifier.DEFAULT_NAMESPACE, "textures",
 				(id, supplier) -> {
 					String p = id.getPath();
 					if (p.endsWith(".png")) {
@@ -518,7 +517,7 @@ public final class ItemDiscovery {
 		return o;
 	}
 
-	private static int addTextures(ResourcePack pack, List<StudioItem> out) {
+	private static int addTextures(PackResources pack, List<StudioItem> out) {
 		Set<String> covered = new HashSet<>();
 		for (StudioItem it : out) {
 			for (StudioItem.Part part : it.parts()) {
@@ -527,7 +526,7 @@ public final class ItemDiscovery {
 		}
 		java.util.TreeSet<String> paths = new java.util.TreeSet<>();
 		try {
-			pack.findResources(ResourceType.CLIENT_RESOURCES, Identifier.DEFAULT_NAMESPACE, "textures",
+			pack.listResources(PackType.CLIENT_RESOURCES, Identifier.DEFAULT_NAMESPACE, "textures",
 				(id, supplier) -> {
 					String p = id.getPath();
 					if (p.endsWith(".png")) {
@@ -563,8 +562,8 @@ public final class ItemDiscovery {
 	 * Ein Block mit 3D-Vorschau, oder null, wenn sein Modell keine Quader
 	 * hat (Kisten, Betten, Schilder - die zeichnet Minecraft anders).
 	 */
-	private static StudioItem block(ResourcePack pack, Item item, String itemId) throws Exception {
-		JsonElement def = read(pack, Identifier.ofVanilla("items/" + itemId + ".json"));
+	private static StudioItem block(PackResources pack, Item item, String itemId) throws Exception {
+		JsonElement def = read(pack, Identifier.withDefaultNamespace("items/" + itemId + ".json"));
 		if (def == null || !def.isJsonObject()) {
 			return null;
 		}
@@ -579,7 +578,7 @@ public final class ItemDiscovery {
 			if (mid == null) {
 				return null;
 			}
-			JsonElement m = read(pack, Identifier.of(mid.getNamespace(), "models/" + mid.getPath() + ".json"));
+			JsonElement m = read(pack, Identifier.fromNamespaceAndPath(mid.getNamespace(), "models/" + mid.getPath() + ".json"));
 			if (m == null || !m.isJsonObject()) {
 				break;
 			}
@@ -655,7 +654,7 @@ public final class ItemDiscovery {
 			parts.add(new StudioItem.Part(p, legacyOf(p), own));
 		}
 
-		String block = item instanceof BlockItem bi ? Registries.BLOCK.getId(bi.getBlock()).getPath() : null;
+		String block = item instanceof BlockItem bi ? BuiltInRegistries.BLOCK.getKey(bi.getBlock()).getPath() : null;
 		return new StudioItem(itemId, StudioItems.OTHER, List.copyOf(parts), List.copyOf(boxes), block);
 	}
 
@@ -816,8 +815,8 @@ public final class ItemDiscovery {
 	 * je Art (Schild, Banner, Koepfe). Nur Bilder, die es in Vanilla gibt.
 	 * Spielerkoepfe fehlen - die zeigen einen Skin, kein Pack-Bild.
 	 */
-	private static StudioItem special(ResourcePack pack, Item item, String itemId, Set<List<String>> seen) throws Exception {
-		JsonElement def = read(pack, Identifier.ofVanilla("items/" + itemId + ".json"));
+	private static StudioItem special(PackResources pack, Item item, String itemId, Set<List<String>> seen) throws Exception {
+		JsonElement def = read(pack, Identifier.withDefaultNamespace("items/" + itemId + ".json"));
 		if (def == null || !def.isJsonObject()) {
 			return null;
 		}
@@ -896,7 +895,7 @@ public final class ItemDiscovery {
 		for (String t : textures) {
 			parts.add(new StudioItem.Part(t, List.of(), true));
 		}
-		String block = item instanceof BlockItem bi ? Registries.BLOCK.getId(bi.getBlock()).getPath() : null;
+		String block = item instanceof BlockItem bi ? BuiltInRegistries.BLOCK.getKey(bi.getBlock()).getPath() : null;
 		// 3D-Vorschau, wo das Modell bekannt ist - sonst der ganze Bogen.
 		List<StudioItem.Box> boxes = switch (type) {
 			case "chest" -> EntityModels.chest();
@@ -952,10 +951,10 @@ public final class ItemDiscovery {
 	 * Banner-Muster), sortiert. Fuer Banner und Schild: Die Muster sind
 	 * eigene Bilder und gehoeren zum selben Eintrag.
 	 */
-	private static List<String> listTextures(ResourcePack pack, String dir) {
+	private static List<String> listTextures(PackResources pack, String dir) {
 		java.util.TreeSet<String> out = new java.util.TreeSet<>();
 		try {
-			pack.findResources(ResourceType.CLIENT_RESOURCES, Identifier.DEFAULT_NAMESPACE, "textures/" + dir,
+			pack.listResources(PackType.CLIENT_RESOURCES, Identifier.DEFAULT_NAMESPACE, "textures/" + dir,
 				(id, supplier) -> {
 					String p = id.getPath();
 					if (p.endsWith(".png")) {
@@ -972,16 +971,16 @@ public final class ItemDiscovery {
 		return id == null ? ref : id.getPath();
 	}
 
-	private static boolean exists(ResourcePack pack, String path) {
+	private static boolean exists(PackResources pack, String path) {
 		try {
-			return pack.open(ResourceType.CLIENT_RESOURCES, Identifier.ofVanilla(path)) != null;
+			return pack.getResource(PackType.CLIENT_RESOURCES, Identifier.withDefaultNamespace(path)) != null;
 		} catch (Throwable e) {
 			return false;
 		}
 	}
 
-	private static JsonElement read(ResourcePack pack, Identifier id) throws Exception {
-		InputSupplier<InputStream> in = pack.open(ResourceType.CLIENT_RESOURCES, id);
+	private static JsonElement read(PackResources pack, Identifier id) throws Exception {
+		IoSupplier<InputStream> in = pack.getResource(PackType.CLIENT_RESOURCES, id);
 		if (in == null) {
 			return null;
 		}

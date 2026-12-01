@@ -6,12 +6,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.lumitier.resourcepackstudio.scan.StudioItem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.resource.InputSupplier;
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -21,6 +15,11 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipOutputStream;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.IoSupplier;
 
 /**
  * Eigene Modelle fuer einen Eintrag mit geliehenen Bildern.
@@ -57,7 +56,7 @@ final class ModelCopies {
 	 * @return false, wenn kein Modell umgeleitet werden konnte
 	 */
 	static boolean write(ZipOutputStream zip, StudioItem item, Map<String, String> remap) throws IOException {
-		ResourcePack pack = MinecraftClient.getInstance().getDefaultResourcePack();
+		PackResources pack = Minecraft.getInstance().getVanillaPackResources().fullResources();
 
 		JsonElement state = item.block() == null ? null : read(pack, "blockstates/" + item.block() + ".json");
 		JsonElement itemDef = read(pack, "items/" + item.id() + ".json");
@@ -170,9 +169,9 @@ final class ModelCopies {
 		return id != null && Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace()) ? id.getPath() : null;
 	}
 
-	private static JsonElement read(ResourcePack pack, String path) {
+	private static JsonElement read(PackResources pack, String path) {
 		try {
-			InputSupplier<InputStream> in = pack.open(ResourceType.CLIENT_RESOURCES, Identifier.ofVanilla(path));
+			IoSupplier<InputStream> in = pack.getResource(PackType.CLIENT_RESOURCES, Identifier.withDefaultNamespace(path));
 			if (in == null) {
 				return null;
 			}

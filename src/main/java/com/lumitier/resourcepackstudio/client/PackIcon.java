@@ -1,19 +1,18 @@
 package com.lumitier.resourcepackstudio.client;
 
 import com.lumitier.resourcepackstudio.ResourcePackStudio;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
+import com.mojang.blaze3d.platform.NativeImage;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.system.MemoryStack;
-import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 
 /**
  * Das Bild fuer das neue Pack (pack.png).
@@ -33,7 +32,7 @@ import java.util.function.Consumer;
  */
 final class PackIcon {
 
-	private static final Identifier TEX = Identifier.of(ResourcePackStudio.MOD_ID, "pack_icon_preview");
+	private static final Identifier TEX = Identifier.fromNamespaceAndPath(ResourcePackStudio.MOD_ID, "pack_icon_preview");
 	private static final int MAX_SIZE = 1024;
 
 	private Path path;
@@ -62,24 +61,11 @@ final class PackIcon {
 			return;
 		}
 		choosing = true;
-		Thread t = new Thread(() -> {
-			String picked = null;
-			try (MemoryStack stack = MemoryStack.stackPush()) {
-				PointerBuffer filters = stack.mallocPointer(1);
-				filters.put(stack.UTF8("*.png"));
-				filters.flip();
-				picked = TinyFileDialogs.tinyfd_openFileDialog("Pack icon", null, filters, "PNG image", false);
-			} catch (Throwable e) {
-				ResourcePackStudio.LOGGER.warn("[Resource Pack Studio] Could not open the file dialog.", e);
-			}
-			String p = picked;
-			MinecraftClient.getInstance().execute(() -> {
-				choosing = false;
-				result.accept(p == null ? null : set(Path.of(p)));
-			});
-		}, "Resource Pack Studio - Icon");
-		t.setDaemon(true);
-		t.start();
+		// 26.3: Dateifenster von SDL (TinyFileDialogs gibt es nicht mehr)
+		FileDialog.openPng(p -> {
+			choosing = false;
+			result.accept(p == null ? null : set(p));
+		});
 	}
 
 	/**
@@ -106,8 +92,8 @@ final class PackIcon {
 			return "resourcepackstudio.icon.too_big";
 		}
 		clear();
-		MinecraftClient.getInstance().getTextureManager()
-			.registerTexture(TEX, new NativeImageBackedTexture(() -> "Resource Pack Studio icon", img));
+		Minecraft.getInstance().getTextureManager()
+			.register(TEX, new DynamicTexture(() -> "Resource Pack Studio icon", img));
 		this.registered = true;
 		this.path = p;
 		return null;
@@ -115,7 +101,7 @@ final class PackIcon {
 
 	void clear() {
 		if (registered) {
-			MinecraftClient.getInstance().getTextureManager().destroyTexture(TEX);
+			Minecraft.getInstance().getTextureManager().release(TEX);
 		}
 		registered = false;
 		path = null;

@@ -1,0 +1,110 @@
+# Build and beta release for version branches (mc/1.21.8, neoforge/1.21.11, mc/26.3, neoforge/26.3).
+#
+# On every push to a branch other than main:
+#   1. build the jar (LumiLib from the branch with the same name goes into the
+#      local Maven folder first, so a 1.21.8 mod builds against the 1.21.8 LumiLib),
+#   2. publish it as a GitHub pre-release "v<version>-<branch>", e.g.
+#      v2.3.0-mc-1.21.8. A newer push replaces that pre-release, so it always
+#      matches the branch.
+# Full releases still only come from main (release.yml).
+
+name: Branch build
+
+on:
+  push:
+    branches-ignore: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: branch-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.8.2
+
+      - name: Check out LumiLib (same branch)
+        if: github.event.repository.name != 'lumilib'
+        uses: actions/checkout@v4
+        with:
+          repository: Lumitier/lumilib
+          ref: ${{ github.ref_name }}
+          path: .lumilib
+
+      - name: Publish LumiLib to the local Maven folder
+        if: github.event.repository.name != 'lumilib'
+        working-directory: .lumilib
+        run: gradle publishToMavenLocal --no-daemon -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64
+
+      - name: Build
+        run: gradle build --no-daemon -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64
+
+      - name: Find the jar
+        id: jar
+        run: |
+          jar=$(ls build/libs/*.jar | grep -vE -- '-(sources|dev|javadoc|slim)\.jar$' | head -1)
+          [ -n "$jar" ] || { echo "No jar in build/libs" >&2; exit 1; }
+          v=$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]\r')
+          mc=$(grep -E '^minecraft_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]\r')
+          if grep -q '^neo_version=' gradle.properties; then loader=NeoForge; else loader=Fabric; fi
+          slug=$(echo "${{ github.ref_name }}" | tr '/' '-')
+          # Dateiname mit Loader und Version, damit die Jars nicht gleich heissen
+          base=$(basename "$jar" .jar); base=${base%-neoforge-$v}; base=${base%-$v}
+          case $loader in NeoForge) name="$base-neoforge-$v+$mc.jar";; *) name="$base-$v+$mc.jar";; esac
+          cp "$jar" "$name"
+          title=""
+          if [ -f src/main/resources/fabric.mod.json ]; then title=$(jq -r '.name // empty' src/main/resources/fabric.mod.json); fi
+          if [ -z "$title" ] && [ -f src/main/resources/META-INF/neoforge.mods.toml ]; then
+            title=$(grep -m1 -E '^displayName' src/main/resources/META-INF/neoforge.mods.toml | cut -d= -f2- | tr -d '"\r' | sed 's/^ *//')
+          fi
+          [ -n "$title" ] || title="${GITHUB_REPOSITORY#*/}"
+          {
+            echo "path=$name"
+            echo "tag=v$v-$slug"
+            echo "title=$title $v for $loader $mc (beta)"
+            echo "loader=$loader"
+            echo "mc=$mc"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.repository.name }}-${{ github.sha }}
+          path: ${{ steps.jar.outputs.path }}
+
+      - name: Publish beta release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ steps.jar.outputs.tag }}"
+          cat > notes.md <<NOTES
+          Beta build for **${{ steps.jar.outputs.loader }} ${{ steps.jar.outputs.mc }}**, from the \`${{ github.ref_name }}\` branch.
+
+          Not tested in game yet - please report anything that breaks.
+          Needs LumiLib for ${{ steps.jar.outputs.loader }} ${{ steps.jar.outputs.mc }} (its own beta release in the LumiLib repo).
+
+          Commit: ${{ github.sha }}
+          NOTES
+          sed -i 's/^          //' notes.md
+          # Den vorigen Stand dieses Branches ersetzen
+          gh release delete "$tag" --cleanup-tag -y 2>/dev/null || true
+          gh release create "$tag" "${{ steps.jar.outputs.path }}" \
+            --target "$GITHUB_SHA" \
+            --title "${{ steps.jar.outputs.title }}" \
+            --notes-file notes.md \
+            --prerelease

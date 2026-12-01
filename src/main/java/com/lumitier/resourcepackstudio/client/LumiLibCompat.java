@@ -6,8 +6,8 @@ import com.lumitier.lumilib.api.SettingsPage;
 import com.lumitier.resourcepackstudio.ResourcePackStudio;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
 import java.nio.file.Files;
@@ -36,9 +36,9 @@ public final class LumiLibCompat {
 
 		LumiLibApi.register(new LumiMod(
 			ResourcePackStudio.MOD_ID,
-			Text.literal(name),
+			Component.literal(name),
 			version,
-			Text.literal(summary),
+			Component.literal(summary),
 			null,
 			StudioScreen::new,
 			LumiLibCompat::settings));
@@ -56,15 +56,15 @@ public final class LumiLibCompat {
 	}
 
 	private static void open() {
-		MinecraftClient client = MinecraftClient.getInstance();
-		client.setScreen(new StudioScreen(client.currentScreen));
+		Minecraft client = Minecraft.getInstance();
+		client.gui.setScreen(new StudioScreen(client.gui.screen()));
 	}
 
 	/** Eigener Pack-Ordner - dort hinein kann man Packs legen, die nur das Studio sieht. */
 	private static void openFolder() {
 		try {
 			Files.createDirectories(ResourcePackStudio.packsDir());
-			Util.getOperatingSystem().open(ResourcePackStudio.packsDir().toFile());
+			com.mojang.blaze3d.Blaze3D.openPath(ResourcePackStudio.packsDir());
 		} catch (Exception e) {
 			ResourcePackStudio.LOGGER.warn("[Resource Pack Studio] Could not open {}",
 				ResourcePackStudio.packsDir(), e);

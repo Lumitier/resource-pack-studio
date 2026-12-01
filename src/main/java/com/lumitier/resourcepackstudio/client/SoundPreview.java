@@ -3,16 +3,15 @@ package com.lumitier.resourcepackstudio.client;
 import com.lumitier.resourcepackstudio.ResourcePackStudio;
 import com.lumitier.resourcepackstudio.scan.PackScanner;
 import com.lumitier.resourcepackstudio.scan.StudioItem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.OggAudioStream;
-import net.minecraft.resource.InputSupplier;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
-
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.FloatControl;
 import javax.sound.sampled.SourceDataLine;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.sounds.JOrbisAudioStream;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.IoSupplier;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -69,8 +68,8 @@ final class SoundPreview {
 	/** Vanilla-Fassung eines Sounds abspielen. */
 	static void playVanilla(StudioItem item) {
 		play(() -> {
-			InputSupplier<InputStream> in = MinecraftClient.getInstance().getDefaultResourcePack()
-				.open(ResourceType.CLIENT_RESOURCES, Identifier.ofVanilla(item.modern() + ".ogg"));
+			IoSupplier<InputStream> in = Minecraft.getInstance().getVanillaPackResources().fullResources()
+				.getResource(PackType.CLIENT_RESOURCES, Identifier.withDefaultNamespace(item.modern() + ".ogg"));
 			if (in == null) {
 				return null;
 			}
@@ -117,14 +116,14 @@ final class SoundPreview {
 
 	private static void mute() {
 		if (!muted) {
-			MinecraftClient.getInstance().getSoundManager().pauseAllExcept();
+			Minecraft.getInstance().getSoundManager().pauseAllExcept();
 			muted = true;
 		}
 	}
 
 	private static void unmute() {
 		if (muted) {
-			MinecraftClient.getInstance().getSoundManager().resumeAll();
+			Minecraft.getInstance().getSoundManager().resume();
 			muted = false;
 		}
 	}
@@ -147,7 +146,7 @@ final class SoundPreview {
 				}
 				AudioFormat format;
 				byte[] pcm;
-				try (OggAudioStream stream = new OggAudioStream(new ByteArrayInputStream(ogg))) {
+				try (JOrbisAudioStream stream = new JOrbisAudioStream(new ByteArrayInputStream(ogg))) {
 					format = stream.getFormat();
 					pcm = littleEndian(stream.readAll(), format);
 				}
@@ -173,7 +172,7 @@ final class SoundPreview {
 
 	/** Fertig gespielt: Minecraft wieder laut - aber nur, wenn kein neuerer Sound laeuft. */
 	private static void finished(int my) {
-		MinecraftClient.getInstance().execute(() -> {
+		Minecraft.getInstance().execute(() -> {
 			if (my == ticket) {
 				current = null;
 				unmute();
