@@ -1601,19 +1601,29 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			x + 6, colTop, Ui.TOP_SMALL, cMuted());
 		int y = colTop + 16;
 		boolean searching = !search.text().isBlank();
+		// Kleine Fenster: Zeilen enger, damit alles ueber dem Ordner-Knopf bleibt.
+		int n = 0;
+		for (int cat : DISPLAY) {
+			if (cat < CAT_MODELS || catCounts[cat] > 0) {
+				n++;
+			}
+		}
+		int avail = (colBottom - CATROW_H - 12) - y;
+		int step = Math.max(14, Math.min(CATROW_H + 2, avail / Math.max(1, n)));
+		int rh = step - 2;
 		for (int cat : DISPLAY) {
 			if (cat >= CAT_MODELS && catCounts[cat] == 0) {
 				continue;
 			}
 			boolean on = !searching && activeCat == cat;
-			boolean over = Draw.inside(mouseX, mouseY, x, y, w, CATROW_H);
+			boolean over = Draw.inside(mouseX, mouseY, x, y, w, rh);
 			if (on) {
-				rr(ctx, x, y, w, CATROW_H, 6, cSel());
-				rr(ctx, x, y + 6, 2, CATROW_H - 12, 1, cAccent());
+				rr(ctx, x, y, w, rh, 6, cSel());
+				rr(ctx, x, y + rh / 4, 2, rh - rh / 2, 1, cAccent());
 			} else if (over) {
-				rr(ctx, x, y, w, CATROW_H, 6, cHover());
+				rr(ctx, x, y, w, rh, 6, cHover());
 			}
-			int mid = y + CATROW_H / 2;
+			int mid = y + rh / 2;
 			ic(ctx, CAT_ICONS[cat], x + 9, mid - 6.5F, 13, on ? cText() : cMuted());
 			String count = Integer.toString(catCounts[cat]);
 			Text ct = Ui.small(count);
@@ -1624,14 +1634,14 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			Ui.drawCenteredLine(ctx, this.textRenderer, Ui.text(Ui.fit(this.textRenderer, label, w - 34 - cwid - 10)),
 				x + 30, mid, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, on ? cText() : cBody());
 			final int c = cat;
-			this.hits.add(new Hit(x, y, w, CATROW_H, () -> {
+			this.hits.add(new Hit(x, y, w, rh, () -> {
 				activeCat = c;
 				search.clear();
 				packPage = false;
 				buildRows(true);
 				selectFirst();
 			}));
-			y += CATROW_H + 2;
+			y += step;
 		}
 		// Unten: Studio-Ordner
 		int fy = colBottom - CATROW_H;
