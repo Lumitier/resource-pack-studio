@@ -252,7 +252,8 @@ public final class EditorScreen extends Screen {
 	 * HUD, Texturen. Nicht: Sounds und Himmel (ganze Ordner).
 	 */
 	public static boolean editable(StudioItem item) {
-		return !item.sound() && !item.sky() && !item.parts().isEmpty();
+		// Lose Dateien (Modelle, Texte, OptiFine ...) kennt der Editor nicht.
+		return !item.sound() && !item.sky() && !item.file() && !item.parts().isEmpty();
 	}
 
 	private static NativeImage blank(int w, int h) {

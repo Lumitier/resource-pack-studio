@@ -2829,6 +2829,18 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			drawPlay(ctx, x, y, size);
 			return;
 		}
+		if (item.file()) {
+			Textures.Tex t = v != null && item.filePath().endsWith(".png") ? tex(item, v, 0) : null;
+			if (t != null) {
+				drawFitted(ctx, t, x, y, size, true);
+			} else if (item.filePath().endsWith(".ogg")) {
+				drawPlay(ctx, x, y, size);
+			} else {
+				int s = Math.round(size * 0.45F);
+				ic(ctx, fileIcon(item), x + (size - s) / 2.0F, y + (size - s) / 2.0F, s, cMuted());
+			}
+			return;
+		}
 		if (item.sky()) {
 			// Vanilla hat keine Himmel-Bilder - dafuer ein schlichter
 			// Verlauf, damit die Karte nicht leer aussieht.
