@@ -252,8 +252,12 @@ public final class EditorScreen extends Screen {
 	 * HUD, Texturen. Nicht: Sounds und Himmel (ganze Ordner).
 	 */
 	public static boolean editable(StudioItem item) {
-		// Lose Dateien (Modelle, Texte, OptiFine ...) kennt der Editor nicht.
-		return !item.sound() && !item.sky() && !item.file() && !item.parts().isEmpty();
+		// Lose Dateien: nur Bilder (z. B. OptiFine-CIT, Texturen anderer Mods).
+		// Modelle, Texte und Shader sind kein Fall fuer einen Pixel-Editor.
+		if (item.file()) {
+			return item.filePath().toLowerCase(java.util.Locale.ROOT).endsWith(".png");
+		}
+		return !item.sound() && !item.sky() && !item.parts().isEmpty();
 	}
 
 	private static NativeImage blank(int w, int h) {
@@ -313,9 +317,9 @@ public final class EditorScreen extends Screen {
 					return null;
 				}
 			}
-			InputSupplier<InputStream> in = MinecraftClient.getInstance().getDefaultResourcePack()
-				.open(ResourceType.CLIENT_RESOURCES,
-					Identifier.ofVanilla("textures/" + item.parts().get(part).modern() + ".png" + suffix));
+			Identifier id = vanillaId(item, part, suffix);
+			InputSupplier<InputStream> in = id == null ? null : MinecraftClient.getInstance().getDefaultResourcePack()
+				.open(ResourceType.CLIENT_RESOURCES, id);
 			if (in != null) {
 				try (InputStream s = in.get()) {
 					return s.readAllBytes();
@@ -327,12 +331,31 @@ public final class EditorScreen extends Screen {
 		return null;
 	}
 
+	/** Wo das Spiel selbst das Bild hat - bei losen Dateien direkt aus dem Pfad. */
+	private static Identifier vanillaId(StudioItem item, int part, String suffix) {
+		if (item.file()) {
+			// "assets/<namespace>/<pfad>" -> namespace:pfad
+			String p = item.filePath();
+			int slash = p.indexOf('/', 7);
+			if (!p.startsWith("assets/") || slash < 0) {
+				return null;
+			}
+			return Identifier.tryParse(p.substring(7, slash) + ":" + p.substring(slash + 1) + suffix);
+		}
+		return Identifier.ofVanilla("textures/" + item.parts().get(part).modern() + ".png" + suffix);
+	}
+
 	/** Pfad der Zeichnung im Pack "My Drawings" (erster Teil). */
 	public static Path drawingFile(StudioItem item) {
 		return drawingFile(item, 0);
 	}
 
 	private static Path drawingFile(StudioItem item, int part) {
+		if (item.file()) {
+			// Lose Datei: genau derselbe Pfad wie im Quell-Pack, damit die
+			// Mod (OptiFine-Ersatz, andere Mod) sie dort wiederfindet.
+			return drawingsPack().resolve(item.filePath());
+		}
 		return drawingsPack().resolve("assets/minecraft/textures/" + item.parts().get(part).modern() + ".png");
 	}
 

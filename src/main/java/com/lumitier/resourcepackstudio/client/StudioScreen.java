@@ -120,7 +120,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private String clearLabel = "";
 
 	// ---- Pack erstellen ------------------------------------------------
-	private static final int BTN_H = 20;
+	private static final int BTN_H = 26;
 
 	/** Was gerade ueber dem Studio liegt. */
 	private enum Dialog { NONE, NAME, WORKING, DONE, ERROR, CLEAR, OPEN }
@@ -149,19 +149,6 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private String chooseLabel = "";
 	private String removeLabel = "";
 	private String iconLabel = "";
-
-	/**
-	 * Dialog-Flaeche: deckend, aus LumiLibs Palette.
-	 *
-	 * Deckend, weil das Glas darunter verwirrte. Aus der Palette und nicht
-	 * mehr fest dunkel: Vorher hatte der Dialog eigene Farben (dialogFill(),
-	 * Theme.TEXT und so weiter), die nur im dunklen Thema passten - im hellen
-	 * stand ein schwarzer Kasten mitten im hellen Studio. Jetzt ist es die
-	 * Farbe des Hub-Panels, nur ohne Durchsicht.
-	 */
-	private static int dialogFill() {
-		return Theme.PANEL | 0xFF000000;
-	}
 
 	/** Knopf unter der Maus: dieselbe Farbe, ein Stueck heller. */
 	private static int hoverOf(int argb) {
@@ -994,11 +981,31 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	/** Ein Knopf einer Zweier-Wahl: gewaehlt blau mit weisser Schrift, sonst wie ein Feld. */
 	private void segment(DrawContext ctx, int x, int y, int w, String label, boolean on, int mouseX, int mouseY) {
 		boolean hov = Draw.inside(mouseX, mouseY, x, y, w, BTN_H);
-		int fill = on ? Theme.TOGGLE_ON : (hov ? Theme.FIELD_HOVER : Theme.FIELD);
-		Surface.row(ctx, x, y, w, BTN_H, fill);
-		int tw = Ui.width(this.textRenderer, label);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(label), x + (w - tw) / 2, y, BTN_H,
-			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, on ? 0xFFFFFFFF : Theme.TEXT);
+		if (on) {
+			rr(ctx, x, y, w, BTN_H, 7, cAccent());
+		} else {
+			rr(ctx, x, y, w, BTN_H, 7, cFieldLine());
+			rr(ctx, x + 1, y + 1, w - 2, BTN_H - 2, 6, hov ? pc(0xFF262B34, 0xFFE6E9EE) : cField());
+		}
+		int tw = on ? Ui.widthBold(this.textRenderer, label) : Ui.width(this.textRenderer, label);
+		Ui.drawCenteredIn(ctx, this.textRenderer, on ? Ui.bold(label) : Ui.text(label), x + (w - tw) / 2, y, BTN_H,
+			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, on ? 0xFFFFFFFF : cText());
+	}
+
+	/** Knopf im Dialog: 0 = normal (Rahmen), 1 = Hauptaktion (Akzent), 2 = verwerfen (rot). */
+	private void dlgButton(DrawContext ctx, int x, int y, int w, String label, int kind, boolean enabled,
+	                       int mouseX, int mouseY) {
+		boolean hov = enabled && Draw.inside(mouseX, mouseY, x, y, w, BTN_H);
+		if (kind == 0) {
+			rr(ctx, x, y, w, BTN_H, 7, cFieldLine());
+			rr(ctx, x + 1, y + 1, w - 2, BTN_H - 2, 6, hov ? pc(0xFF262B34, 0xFFE6E9EE) : cField());
+		} else {
+			int base = kind == 2 ? (Theme.WARN | 0xFF000000) : cAccent();
+			rr(ctx, x, y, w, BTN_H, 7, hov ? hoverOf(base) : base);
+		}
+		int tw = kind == 0 ? Ui.width(this.textRenderer, label) : Ui.widthBold(this.textRenderer, label);
+		Ui.drawCenteredIn(ctx, this.textRenderer, kind == 0 ? Ui.text(label) : Ui.bold(label), x + (w - tw) / 2, y,
+			BTN_H, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, kind == 0 ? (enabled ? cText() : cFaint()) : 0xFFFFFFFF);
 	}
 
 	/**
@@ -1014,7 +1021,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			double a = -Math.PI / 2.0 + i * (Math.PI * 2.0 / n);
 			int x = cx + (int) Math.round(Math.cos(a) * r);
 			int y = cy + (int) Math.round(Math.sin(a) * r);
-			int c = i < lit ? Theme.TOGGLE_ON : Theme.DIVIDER;
+			int c = i < lit ? cAccent() : cFieldLine();
 			if (i == spin) {
 				c = Anim.mix(c, 0xFFFFFFFF, 0.5F);
 			}
@@ -1027,12 +1034,12 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		// Dialogflaeche - Minecraft zeichnet Text einer Ebene zuletzt.
 		ctx.createNewRootLayer();
 
-		int pad = 14;
-		this.dlgW = Math.min(300, this.width - 40);
+		int pad = 20;
+		this.dlgW = Math.min(400, this.width - 40);
 		int lineH = Ui.advance(Ui.BODY_H, Ui.BODY_D, 4);
 		int labelH = Ui.SMALL_H + Ui.SMALL_D + 6;
 		int iconRowH = Math.max(ICON_BOX, BTN_H + 3 + Ui.SMALL_H + Ui.SMALL_D);
-		int h = pad + Ui.TITLE_H + Ui.TITLE_D + 12;
+		int h = pad + Math.max(HEAD_ICON, Ui.TITLE_H + Ui.TITLE_D) + 16;
 		if (dialog == Dialog.NAME) {
 			h += labelH + BTN_H + 12                 // Name
 				+ labelH + iconRowH + 12             // Icon: Feld links, Knopf + Hinweis rechts
@@ -1048,7 +1055,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			if (!dlgLine3.isEmpty()) h += Ui.advance(Ui.SMALL_H, Ui.SMALL_D, 6) * 2;
 		}
 		if (dialog != Dialog.WORKING) {
-			h += 16 + BTN_H;
+			h += 20 + 1 + 14 + BTN_H;                // Linie, Fusszeile
 		}
 		h += pad;
 		this.dlgH = h;
@@ -1056,64 +1063,63 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		this.dlgX = (this.width - dlgW) / 2;
 		this.dlgY = (this.height - dlgH) / 2;
 
-		Surface.shadowCard(ctx, dlgX, dlgY, dlgW, dlgH, 8, 3, Theme.SHADOW);
-		Surface.card(ctx, dlgX - 1, dlgY - 1, dlgW + 2, dlgH + 2, Theme.DIVIDER);
-		Surface.card(ctx, dlgX, dlgY, dlgW, dlgH, dialogFill());
+		Surface.shadowCard(ctx, dlgX, dlgY, dlgW, dlgH, 10, 4, Theme.SHADOW);
+		rr(ctx, dlgX - 1, dlgY - 1, dlgW + 2, dlgH + 2, 13, cBorder());
+		rr(ctx, dlgX, dlgY, dlgW, dlgH, 12, cWin());
 
 		int x = dlgX + pad;
 		int w = dlgW - pad * 2;
 		int y = dlgY + pad;
-		Ui.drawTop(ctx, this.textRenderer, Ui.title(Ui.fit(this.textRenderer, dlgTitle, w)),
-			x, y, Ui.TOP_TITLE, Theme.TEXT);
-		y += Ui.TITLE_H + Ui.TITLE_D + 12;
+		// Kopf: Symbol in einer Kachel, daneben der Titel - wie der Kopf eines Eintrags.
+		int headH = Math.max(HEAD_ICON, Ui.TITLE_H + Ui.TITLE_D);
+		boolean bad = dialog == Dialog.ERROR || dialog == Dialog.CLEAR;
+		int tint = bad ? (Theme.WARN | 0xFF000000) : cAccent();
+		rr(ctx, x, y + (headH - HEAD_ICON) / 2, HEAD_ICON, HEAD_ICON, 9, (tint & 0x00FFFFFF) | (Theme.isDark() ? 0x33000000 : 0x22000000));
+		ic(ctx, dialogIcon(), x + (HEAD_ICON - 16) / 2.0F, y + (headH - 16) / 2.0F, 16, tint);
+		int ttx = x + HEAD_ICON + 12;
+		Ui.drawCenteredLine(ctx, this.textRenderer, Ui.title(fitTitle(dlgTitle, x + w - ttx)), ttx, y + headH / 2,
+			Ui.TITLE_H, Ui.TITLE_D, Ui.TOP_TITLE, cText());
+		y += headH + 16;
 
 		if (dialog == Dialog.NAME) {
-			Ui.drawTop(ctx, this.textRenderer, Ui.small(dlgLine1), x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
+			Ui.drawTop(ctx, this.textRenderer, Ui.small(dlgLine1), x, y, Ui.TOP_SMALL, cMuted());
 			y += labelH;
-			nameField.render(ctx, this.textRenderer, x, y, w, BTN_H, Theme.DIVIDER, Theme.FIELD, Theme.TEXT, Theme.TEXT_FAINT);
+			nameField.render(ctx, this.textRenderer, x, y, w, BTN_H, cFieldLine(), cField(), cText(), cFaint());
 			y += BTN_H + 12;
 
 			// Pack-Icon: Feld links, rechts "Bild waehlen" (+ "Entfernen") und
 			// darunter der Hinweis bzw. Fehler.
-			Ui.drawTop(ctx, this.textRenderer, Ui.small(iconLabel), x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
+			Ui.drawTop(ctx, this.textRenderer, Ui.small(iconLabel), x, y, Ui.TOP_SMALL, cMuted());
 			y += labelH;
-			Surface.row(ctx, x - 1, y - 1, ICON_BOX + 2, ICON_BOX + 2, Theme.DIVIDER);
-			Surface.row(ctx, x, y, ICON_BOX, ICON_BOX, Theme.FIELD);
+			rr(ctx, x - 1, y - 1, ICON_BOX + 2, ICON_BOX + 2, 8, cFieldLine());
+			rr(ctx, x, y, ICON_BOX, ICON_BOX, 7, cField());
 			if (icon.texture() != null) {
 				ctx.drawTexture(RenderPipelines.GUI_TEXTURED, icon.texture(), x + 2, y + 2, 0.0F, 0.0F,
 					ICON_BOX - 4, ICON_BOX - 4, ICON_BOX - 4, ICON_BOX - 4);
 			} else {
 				// Leeres Feld: ein "+" statt einer weissen Flaeche.
-				int c = ICON_BOX / 2;
-				Draw.hLine(ctx, x + c - 5, y + c, 11, Theme.TEXT_FAINT);
-				Draw.vLine(ctx, x + c, y + c - 5, 11, Theme.TEXT_FAINT);
+				ic(ctx, "image", x + (ICON_BOX - 16) / 2.0F, y + (ICON_BOX - 16) / 2.0F, 16, cFaint());
 			}
 			int rx = x + ICON_BOX + 10;
 			this.chooseX = rx;
 			this.chooseY = y;
 			this.chooseW = Ui.width(this.textRenderer, chooseLabel) + 24;
-			boolean ch = !icon.choosing() && Draw.inside(mouseX, mouseY, chooseX, chooseY, chooseW, BTN_H);
-			Surface.row(ctx, chooseX, chooseY, chooseW, BTN_H, ch ? Theme.FIELD_HOVER : Theme.FIELD);
-			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(chooseLabel), chooseX + 12, chooseY, BTN_H,
-				Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, icon.choosing() ? Theme.TEXT_FAINT : Theme.TEXT);
+			dlgButton(ctx, chooseX, chooseY, chooseW, chooseLabel, 0, !icon.choosing(), mouseX, mouseY);
 			if (icon.path() != null) {
 				this.removeX = chooseX + chooseW + 6;
 				this.removeW = Ui.width(this.textRenderer, removeLabel) + 24;
-				boolean rh = Draw.inside(mouseX, mouseY, removeX, chooseY, removeW, BTN_H);
-				Surface.row(ctx, removeX, chooseY, removeW, BTN_H, rh ? Theme.FIELD_HOVER : Theme.FIELD);
-				Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(removeLabel), removeX + 12, chooseY, BTN_H,
-					Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT);
+				dlgButton(ctx, removeX, chooseY, removeW, removeLabel, 0, true, mouseX, mouseY);
 			} else {
 				this.removeW = 0;
 			}
 			Ui.drawTop(ctx, this.textRenderer,
 				Ui.small(Ui.fitSmall(this.textRenderer, iconMsg, x + w - rx)),
-				rx, y + BTN_H + 3, Ui.TOP_SMALL, iconMsgWarn ? Theme.WARN : Theme.TEXT_FAINT);
+				rx, y + BTN_H + 5, Ui.TOP_SMALL, iconMsgWarn ? Theme.WARN : cFaint());
 			y += iconRowH + 12;
 
 			// Speichern als: zwei Knoepfe nebeneinander, der gewaehlte blau.
 			// Rechts daneben, ob das bearbeitete Pack ersetzt wird.
-			Ui.drawTop(ctx, this.textRenderer, Ui.small(formatLabel), x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
+			Ui.drawTop(ctx, this.textRenderer, Ui.small(formatLabel), x, y, Ui.TOP_SMALL, cMuted());
 			y += labelH;
 			this.formatY = y;
 			this.formatW = Math.max(Ui.width(this.textRenderer, zipLabel), Ui.width(this.textRenderer, folderLabel)) + 24;
@@ -1126,49 +1132,51 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 				Ui.drawCenteredIn(ctx, this.textRenderer,
 					Ui.small(Ui.fitSmall(this.textRenderer,
 						Text.translatable("resourcepackstudio.open.replaces").getString(), x + w - hx)),
-					hx, y, BTN_H, Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
+					hx, y, BTN_H, Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, cFaint());
 			}
 		} else if (dialog == Dialog.OPEN) {
 			Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, dlgLine2, w)),
-				x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
+				x, y, Ui.TOP_SMALL, cMuted());
 			y += Ui.advance(Ui.SMALL_H, Ui.SMALL_D, 8);
 			this.openListY = y;
 			if (openPacks.isEmpty()) {
 				Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(emptyLabel), x, y, openRowH,
-					Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
+					Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, cFaint());
 			}
 			for (int i = 0; i < Math.min(OPEN_MAX, openPacks.size()); i++) {
 				PackScanner.Pack pk = openPacks.get(i);
 				int ry = y + i * openRowH;
 				boolean rh = Draw.inside(mouseX, mouseY, x - 4, ry, w + 8, openRowH);
 				if (rh) {
-					Surface.row(ctx, x - 4, ry, w + 8, openRowH, Theme.FIELD_HOVER);
+					rr(ctx, x - 6, ry, w + 12, openRowH, 7, cHover());
 				}
 				String kind = Text.translatable(pk.zip() ? "resourcepackstudio.format.zip"
 					: "resourcepackstudio.format.folder").getString();
 				int kw = Ui.widthSmall(this.textRenderer, kind);
+				int bs = 20;
+				packBadge(ctx, pk.name(), x, ry + (openRowH - bs) / 2, bs, rh);
 				Ui.drawCenteredIn(ctx, this.textRenderer,
-					Ui.text(Ui.fit(this.textRenderer, pk.name(), w - kw - 12)), x, ry, openRowH,
-					Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT);
+					Ui.text(Ui.fit(this.textRenderer, pk.name(), w - kw - bs - 22)), x + bs + 10, ry, openRowH,
+					Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, cText());
 				Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(kind), x + w - kw, ry, openRowH,
-					Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
+					Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, cFaint());
 			}
 		} else {
 			if (!dlgLine1.isEmpty()) {
 				Ui.drawTop(ctx, this.textRenderer, Ui.bold(Ui.fitBold(this.textRenderer, dlgLine1, w)),
-					x, y, Ui.TOP_BODY, dialog == Dialog.ERROR ? Theme.WARN : Theme.TEXT);
+					x, y, Ui.TOP_BODY, dialog == Dialog.ERROR ? Theme.WARN : cText());
 				y += lineH;
 			}
 			if (!dlgLine2.isEmpty()) {
 				Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, dlgLine2, w)),
-					x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
+					x, y, Ui.TOP_SMALL, cMuted());
 				y += Ui.advance(Ui.SMALL_H, Ui.SMALL_D, 6);
 			}
 			if (!dlgLine3.isEmpty()) {
 				// Zwei Zeilen Platz: Hinweis, was "Enable pack now" tut.
 				List<String> lines = Ui.wrap(this.textRenderer, dlgLine3, w);
 				for (int i = 0; i < Math.min(2, lines.size()); i++) {
-					Ui.drawTop(ctx, this.textRenderer, Ui.small(lines.get(i)), x, y, Ui.TOP_SMALL, Theme.TEXT_FAINT);
+					Ui.drawTop(ctx, this.textRenderer, Ui.small(lines.get(i)), x, y, Ui.TOP_SMALL, cFaint());
 					y += Ui.advance(Ui.SMALL_H, Ui.SMALL_D, 6);
 				}
 			}
@@ -1185,7 +1193,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			String count = done + " / " + total;
 			int tw = Ui.widthSmall(this.textRenderer, count);
 			Ui.drawTop(ctx, this.textRenderer, Ui.small(count), dlgX + (dlgW - tw) / 2, y,
-				Ui.TOP_SMALL, Theme.TEXT_MUTED);
+				Ui.TOP_SMALL, cMuted());
 			okW = noW = 0;
 			return;
 		}
@@ -1194,18 +1202,13 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		// [Abbrechen/Schliessen] [Hauptaktion].
 		int by = dlgY + dlgH - pad - BTN_H;
 		int right = dlgX + dlgW - pad;
+		ctx.fill(dlgX + 1, by - 15, dlgX + dlgW - 1, by - 14, cLine());
 		if (!okLabel.isEmpty()) {
 			this.okW = Ui.widthBold(this.textRenderer, okLabel) + 24;
 			this.okX = right - okW;
 			this.okY = by;
-			boolean hov = Draw.inside(mouseX, mouseY, okX, okY, okW, BTN_H);
-			// Abwaehlen ist rot - es verwirft etwas. Alles andere blau.
-			int fill = dialog == Dialog.CLEAR
-				? (hov ? hoverOf(Theme.WARN) : Theme.WARN)
-				: (hov ? hoverOf(Theme.TOGGLE_ON) : Theme.TOGGLE_ON);
-			Surface.row(ctx, okX, okY, okW, BTN_H, fill);
-			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.bold(okLabel), okX + 12, okY, BTN_H,
-				Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, 0xFFFFFFFF);
+			// Abwaehlen ist rot - es verwirft etwas. Alles andere Akzent.
+			dlgButton(ctx, okX, okY, okW, okLabel, dialog == Dialog.CLEAR ? 2 : 1, true, mouseX, mouseY);
 			right = okX - 8;
 		} else {
 			this.okW = 0;
@@ -1213,16 +1216,25 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		this.noW = Ui.width(this.textRenderer, noLabel) + 24;
 		this.noX = right - noW;
 		this.noY = by;
-		boolean hov = Draw.inside(mouseX, mouseY, noX, noY, noW, BTN_H);
-		Surface.row(ctx, noX, noY, noW, BTN_H, hov ? Theme.FIELD_HOVER : Theme.FIELD);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(noLabel), noX + 12, noY, BTN_H,
-			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT);
+		dlgButton(ctx, noX, noY, noW, noLabel, 0, true, mouseX, mouseY);
 
 		if (dialog == Dialog.NAME && !dlgLine2.isEmpty()) {
 			Ui.drawCenteredIn(ctx, this.textRenderer,
 				Ui.small(Ui.fitSmall(this.textRenderer, dlgLine2, noX - 10 - x)), x, by, BTN_H,
-				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
+				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, cFaint());
 		}
+	}
+
+	private static final int HEAD_ICON = 34;
+
+	private String dialogIcon() {
+		return switch (dialog) {
+			case DONE -> "check_circle";
+			case ERROR, CLEAR -> "close";
+			case OPEN -> "folder";
+			case WORKING -> "package";
+			default -> "package";
+		};
 	}
 
 	/** Klick, waehrend ein Dialog offen ist. Alles andere ist gesperrt. */
@@ -2223,7 +2235,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		this.toolEditW = 0;
 		this.toolImportW = 0;
 		StudioItem it = items.get(selected);
-		if (!EditorScreen.editable(it) || it.file()) {
+		if (!EditorScreen.editable(it)) {
 			return;
 		}
 		this.toolY = cy + (HEAD - TOOL_H) / 2;
