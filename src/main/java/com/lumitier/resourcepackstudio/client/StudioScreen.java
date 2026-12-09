@@ -1925,9 +1925,17 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		rr(ctx, x, y, size, size, Math.max(4, size / 4), base | (strong ? (dark ? 0x66000000 : 0x33000000)
 			: (dark ? 0x38000000 : 0x1F000000)));
 		String letter = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.ROOT);
+		int fg = dark ? 0xFFFFFFFF : cAccent();
+		if (size >= 40) {
+			// Grosses Zeichen im Kopf der Pack-Seite: Titelschrift statt Fliesstext.
+			int lw = Ui.widthTitle(this.textRenderer, letter);
+			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.title(letter), x + (size - lw) / 2, y, size,
+				Ui.TITLE_H, Ui.TITLE_D, Ui.TOP_TITLE, fg);
+			return;
+		}
 		int lw = Ui.widthBold(this.textRenderer, letter);
 		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.bold(letter), x + (size - lw) / 2, y, size,
-			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, dark ? 0xFFFFFFFF : cAccent());
+			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, fg);
 	}
 
 	/** Ein eigenes Pack: Buchstabe, Name, darunter Anzahl und Format. Hervorgehoben, wenn es offen ist. */
@@ -2334,7 +2342,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private int pageCloseX, pageSaveX, pageBtnY, pageCloseW, pageSaveW;
 	/** Auf der Pack-Seite gewaehlte Kachel (Index in packEntries), rechts im Detailbereich. */
 	private int pageSel = 0;
-	private static final int INSPECTOR_W = 176;
+	private static final int INSPECTOR_W = 210;
 	/** Luft zwischen Kopf (mit Pack-Kachel) und den Kacheln darunter. */
 	private static final int PAGE_GAP = 8;
 	/** Knoepfe im Detailbereich: {x, y, w, h, Aktion}. */
@@ -3295,7 +3303,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			// Suchfeld darunter.
 			return true;
 		}
-		int k = input.getKeycode();
+		int k = input.key();
 		if ((k == GLFW.GLFW_KEY_UP || k == GLFW.GLFW_KEY_DOWN) && moveSelection(k == GLFW.GLFW_KEY_DOWN ? 1 : -1)) {
 			return true;
 		}
