@@ -774,14 +774,17 @@ public final class EditorScreen extends ScaledScreen {
 		String size = img.getWidth() + " × " + img.getHeight();
 		int chipW = Ui.widthSmall(this.textRenderer, size) + 14;
 		int nameW = Math.min(Ui.widthBold(this.textRenderer, title), 260);
-		Ui.drawTop(ctx, this.textRenderer, Ui.bold(Ui.fitBold(this.textRenderer, title, nameW)), x, mid - Ui.BODY_H - 1,
+		int nameTop = mid - (Ui.BODY_H + 5 + Ui.SMALL_H) / 2;
+		Ui.drawTop(ctx, this.textRenderer, Ui.bold(Ui.fitBold(this.textRenderer, title, nameW)), x, nameTop,
 			Ui.TOP_BODY, StudioScreen.cText());
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, pathLabel, 300)), x, mid + 2,
-			Ui.TOP_SMALL, StudioScreen.cMuted());
+		Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, pathLabel, 300)), x,
+			nameTop + Ui.BODY_H + 5, Ui.TOP_SMALL, StudioScreen.cMuted());
 		int cx = x + nameW + 10;
-		StudioScreen.rr(ctx, cx, mid - Ui.BODY_H - 2, chipW, Ui.BODY_H + 2, 5, StudioScreen.cFieldLine());
-		StudioScreen.rr(ctx, cx + 1, mid - Ui.BODY_H - 1, chipW - 2, Ui.BODY_H, 4, StudioScreen.cField());
-		Ui.drawCenteredLine(ctx, this.textRenderer, Ui.small(size), cx + 7, mid - Ui.BODY_H / 2 - 1, Ui.SMALL_H, Ui.SMALL_D,
+		int chipH = Ui.SMALL_H + 8;
+		int chipY = nameTop + (Ui.BODY_H - chipH) / 2;
+		StudioScreen.rr(ctx, cx, chipY, chipW, chipH, 5, StudioScreen.cFieldLine());
+		StudioScreen.rr(ctx, cx + 1, chipY + 1, chipW - 2, chipH - 2, 4, StudioScreen.cField());
+		Ui.drawCenteredLine(ctx, this.textRenderer, Ui.small(size), cx + 7, chipY + chipH / 2, Ui.SMALL_H, Ui.SMALL_D,
 			Ui.TOP_SMALL, StudioScreen.cBody());
 
 		// Mitte: Rueckgaengig/Wiederholen | Raster/Spiegeln | Zoom
