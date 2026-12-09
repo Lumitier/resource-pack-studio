@@ -95,7 +95,8 @@ public final class StudioIndex {
 
 	/** Darf Vanilla bewusst ins Pack? Nicht bei Himmel, Sounds und getragener Ruestung. */
 	public static boolean canIncludeVanilla(StudioItem item) {
-		return !item.sky() && !item.sound() && WornComposer.pieceOf(item) == null;
+		// Dateien ohne Vanilla-Gegenstueck: "nicht im Pack" ist dort die Vanilla-Wahl.
+		return !item.sky() && !item.sound() && !item.file() && WornComposer.pieceOf(item) == null;
 	}
 
 	public static PackScanner.Variant vanillaVariant(StudioItem item) {
