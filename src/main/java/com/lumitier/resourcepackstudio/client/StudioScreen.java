@@ -1812,27 +1812,33 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		}
 	}
 
-	private static final int TEXT_LINES = 22;
+	private static final int TEXT_LINES = 40;
 
 	/** Unter den Karten: Inhalt der gewaehlten (oder ersten) Version einer Textdatei. */
 	private int fileContentHeight(StudioItem item, List<PackScanner.Variant> vs) {
 		if (!item.file() || !textFile(item) || vs.isEmpty()) {
 			return 0;
 		}
-		return 16 + Ui.BODY_H + 10 + TEXT_LINES * (Ui.SMALL_H + 5) + 16;
+		return 16 + Ui.BODY_H + 10 + textLines(item, vs) * (Ui.SMALL_H + 5) + 12 + 16;
+	}
+
+	private PackScanner.Variant textVariant(StudioItem item, List<PackScanner.Variant> vs) {
+		PackScanner.Variant v = StudioIndex.selected(item);
+		return v == null || StudioIndex.isVanilla(v) ? vs.get(0) : v;
+	}
+
+	private int textLines(StudioItem item, List<PackScanner.Variant> vs) {
+		return Math.max(1, FileText.lines(textVariant(item, vs), TEXT_LINES).size());
 	}
 
 	private void drawFileContent(DrawContext ctx, StudioItem item, List<PackScanner.Variant> vs, int y) {
-		PackScanner.Variant v = StudioIndex.selected(item);
-		if (v == null || StudioIndex.isVanilla(v)) {
-			v = vs.get(0);
-		}
+		PackScanner.Variant v = textVariant(item, vs);
 		y += 16;
 		Ui.drawTop(ctx, this.textRenderer,
 			Ui.bold(Text.translatable("resourcepackstudio.studio.content", v.pack().name()).getString()),
 			cx, y, Ui.TOP_BODY, cText());
 		y += Ui.BODY_H + 10;
-		int h = TEXT_LINES * (Ui.SMALL_H + 5) + 12;
+		int h = textLines(item, vs) * (Ui.SMALL_H + 5) + 12;
 		rr(ctx, cx, y, cw, h, 8, cCardLine());
 		rr(ctx, cx + 1, y + 1, cw - 2, h - 2, 7, cCard());
 		int ly = y + 8;
@@ -1867,11 +1873,13 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			pill(ctx, chg, bx, colTop - 2, w2, ph2, changedOnly, mouseX, mouseY, () -> {
 				changedOnly = true;
 				buildRows(true);
+				selectFirst();
 			});
 			bx -= w1 + 3;
 			pill(ctx, all, bx, colTop - 2, w1, ph2, !changedOnly, mouseX, mouseY, () -> {
 				changedOnly = false;
 				buildRows(true);
+				selectFirst();
 			});
 			pillsW = w1 + w2 + 3 + 8;
 		}

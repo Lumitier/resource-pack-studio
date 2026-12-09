@@ -18,6 +18,7 @@ final class FileText {
 	private FileText() {}
 
 	private static final Map<String, List<String>> CACHE = new HashMap<>();
+	private static final int WRAP = 110;
 
 	static void clear() {
 		CACHE.clear();
@@ -38,10 +39,28 @@ final class FileText {
 			return out;
 		}
 		String s = new String(data, StandardCharsets.UTF_8).replace("\r", "").replace("\t", "  ");
+		String entry = v.entries().get(0).toLowerCase(java.util.Locale.ROOT);
+		if (all.length <= 65536 && (entry.endsWith(".json") || entry.endsWith(".jem") || entry.endsWith(".jpm")
+				|| entry.endsWith(".mcmeta"))) {
+			// Einzeilige JSON-Dateien (OptiFine-Modelle) lesbar einruecken.
+			try {
+				String full = new String(all, StandardCharsets.UTF_8);
+				com.google.gson.stream.JsonReader r = new com.google.gson.stream.JsonReader(new java.io.StringReader(full));
+				r.setStrictness(com.google.gson.Strictness.LENIENT);
+				com.google.gson.JsonElement el = com.google.gson.JsonParser.parseReader(r);
+				s = new com.google.gson.GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(el);
+			} catch (Exception | StackOverflowError ignored) {
+				// kein gueltiges JSON: so zeigen, wie es ist
+			}
+		}
 		for (String l : s.split("\n")) {
 			// Steuerzeichen und sehr lange Zeilen kuerzen - Vorschau, kein Editor.
 			String clean = l.replaceAll("\\p{Cntrl}", "");
-			out.add(clean.length() > 200 ? clean.substring(0, 200) : clean);
+			// Lange Zeilen umbrechen statt abschneiden.
+			do {
+				out.add(clean.length() > WRAP ? clean.substring(0, WRAP) : clean);
+				clean = clean.length() > WRAP ? "    " + clean.substring(WRAP) : "";
+			} while (!clean.isEmpty() && out.size() < 60);
 			if (out.size() >= 60) {
 				break;
 			}
