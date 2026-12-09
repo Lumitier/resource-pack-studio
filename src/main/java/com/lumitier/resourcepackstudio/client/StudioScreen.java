@@ -675,6 +675,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		String picked = ch == null
 			? (editing != null || file ? notIn : vanillaLabel)
 			: StudioIndex.isVanilla(ch) ? vanillaLabel : ch.pack().name();
+		int n = variants.length > selected ? variants[selected].size() : 0;
 		int versions = n + 1;
 		String vc = Text.translatable("resourcepackstudio.studio.versions" + (versions == 1 ? ".one" : ".many"), versions).getString();
 		this.headerSub = vc + "   \u00b7   " + Text.translatable("resourcepackstudio.studio.picked", picked).getString()
