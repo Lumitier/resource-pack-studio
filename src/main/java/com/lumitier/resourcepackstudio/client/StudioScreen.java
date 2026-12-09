@@ -151,7 +151,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private String iconLabel = "";
 
 	/** Knopf unter der Maus: dieselbe Farbe, ein Stueck heller. */
-	private static int hoverOf(int argb) {
+	static int hoverOf(int argb) {
 		return Anim.mix(argb, 0xFFFFFFFF, 0.14F);
 	}
 
@@ -1347,29 +1347,29 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private int[] catChanged = new int[16];
 
 	// Palette - dieselbe wie das LumiLib-Menue, hell und dunkel.
-	private static int pc(int dark, int light) {
+	static int pc(int dark, int light) {
 		return Theme.isDark() ? dark : light;
 	}
 
-	private static int cWin() { return pc(0xFF14171C, 0xFFF5F6F8); }
-	private static int cBar() { return pc(0xFF101317, 0xFFFFFFFF); }
-	private static int cLine() { return pc(0xFF22262D, 0xFFE5E8EC); }
-	private static int cBorder() { return pc(0xFF262A32, 0xFFD8DCE2); }
-	private static int cField() { return pc(0xFF1C2027, 0xFFF0F2F5); }
-	private static int cFieldLine() { return pc(0xFF2A2F38, 0xFFDCE0E6); }
-	private static int cCard() { return pc(0xFF1A1E24, 0xFFFFFFFF); }
-	private static int cCardHover() { return pc(0xFF1E232B, 0xFFFAFBFC); }
-	private static int cCardLine() { return pc(0xFF242931, 0xFFE3E6EB); }
-	private static int cCardLineHover() { return pc(0xFF323844, 0xFFC8CDD5); }
-	private static int cSel() { return pc(0xFF1F2430, 0xFFE8ECFB); }
-	private static int cHover() { return pc(0xFF181C22, 0xFFF1F3F6); }
-	private static int cText() { return pc(0xFFF1F3F7, 0xFF14171C); }
-	private static int cBody() { return pc(0xFFC9CED8, 0xFF3A404A); }
-	private static int cMuted() { return pc(0xFF8C94A1, 0xFF6A7280); }
-	private static int cFaint() { return pc(0xFF5F6673, 0xFFA3AAB5); }
-	private static int cAccent() { return Theme.TOGGLE_ON | 0xFF000000; }
+	static int cWin() { return pc(0xFF14171C, 0xFFF5F6F8); }
+	static int cBar() { return pc(0xFF101317, 0xFFFFFFFF); }
+	static int cLine() { return pc(0xFF22262D, 0xFFE5E8EC); }
+	static int cBorder() { return pc(0xFF262A32, 0xFFD8DCE2); }
+	static int cField() { return pc(0xFF1C2027, 0xFFF0F2F5); }
+	static int cFieldLine() { return pc(0xFF2A2F38, 0xFFDCE0E6); }
+	static int cCard() { return pc(0xFF1A1E24, 0xFFFFFFFF); }
+	static int cCardHover() { return pc(0xFF1E232B, 0xFFFAFBFC); }
+	static int cCardLine() { return pc(0xFF242931, 0xFFE3E6EB); }
+	static int cCardLineHover() { return pc(0xFF323844, 0xFFC8CDD5); }
+	static int cSel() { return pc(0xFF1F2430, 0xFFE8ECFB); }
+	static int cHover() { return pc(0xFF181C22, 0xFFF1F3F6); }
+	static int cText() { return pc(0xFFF1F3F7, 0xFF14171C); }
+	static int cBody() { return pc(0xFFC9CED8, 0xFF3A404A); }
+	static int cMuted() { return pc(0xFF8C94A1, 0xFF6A7280); }
+	static int cFaint() { return pc(0xFF5F6673, 0xFFA3AAB5); }
+	static int cAccent() { return Theme.TOGGLE_ON | 0xFF000000; }
 
-	private static void rr(DrawContext ctx, int x, int y, int w, int h, int r, int argb) {
+	static void rr(DrawContext ctx, int x, int y, int w, int h, int r, int argb) {
 		if (w <= 0 || h <= 0) {
 			return;
 		}
@@ -1378,7 +1378,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		}
 	}
 
-	private static void ic(DrawContext ctx, String name, float x, float y, float size, int argb) {
+	static void ic(DrawContext ctx, String name, float x, float y, float size, int argb) {
 		com.lumitier.lumilib.client.gpu.SdfIcons.draw(ctx, name, x, y, size, argb);
 	}
 
