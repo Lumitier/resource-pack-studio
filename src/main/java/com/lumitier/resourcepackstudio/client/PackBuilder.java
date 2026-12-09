@@ -6,6 +6,7 @@ import com.lumitier.resourcepackstudio.ResourcePackStudio;
 import com.lumitier.resourcepackstudio.scan.EntityModels;
 import com.lumitier.resourcepackstudio.scan.PackScanner;
 import com.lumitier.resourcepackstudio.scan.StudioItem;
+import com.lumitier.resourcepackstudio.scan.StudioItems;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.resource.ResourcePackManager;
 import net.minecraft.resource.ResourcePackProfile;
@@ -267,7 +268,9 @@ public final class PackBuilder {
 				written++;
 				String file = e.getKey().startsWith(StudioItem.ASSETS)
 					? e.getKey().substring(StudioItem.ASSETS.length()) : e.getKey();
-				credits.add(src.item() + " (" + file + ")  <-  " + v.pack().name());
+				// Lose Dateien haben keinen eigenen Namen - dort reicht der Pfad.
+				credits.add((src.item().startsWith(StudioItems.FILE_ID) ? file : src.item() + " (" + file + ")")
+					+ "  <-  " + v.pack().name());
 			}
 
 			for (Map.Entry<String, Source> e : raw.entrySet()) {
