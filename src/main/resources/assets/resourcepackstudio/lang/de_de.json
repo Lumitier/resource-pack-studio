@@ -193,5 +193,6 @@
   "resourcepackstudio.note.optifine": "Braucht im Spiel eine Mod: CIT Resewn, Continuity, ETF/EMF o. ä.",
   "resourcepackstudio.note.mods": "Wirkt im Spiel nur, wenn diese Mod installiert ist.",
   "resourcepackstudio.note.shaders": "Core-Shader können bei Updates kaputtgehen - bitte testen.",
-  "resourcepackstudio.note.lang": "Texte ersetzen nur die Zeilen, die in der Datei stehen."
+  "resourcepackstudio.note.lang": "Texte ersetzen nur die Zeilen, die in der Datei stehen.",
+  "resourcepackstudio.studio.file_absent": "Nicht im Pack"
 }

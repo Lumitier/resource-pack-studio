@@ -701,6 +701,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		this.headerCount = Text.translatable(key + (n == 1 ? ".one" : ".many"), n).getString();
 		PackScanner.Variant ch = StudioIndex.selected(cur);
 		String notIn = Text.translatable("resourcepackstudio.studio.not_in_pack").getString();
+		String absent = Text.translatable("resourcepackstudio.studio.file_absent").getString();
 		String picked = ch == null
 			? (editing != null || file ? notIn : vanillaLabel)
 			: StudioIndex.isVanilla(ch) ? vanillaLabel : ch.pack().name();
@@ -714,7 +715,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		List<PackScanner.Variant> vs = variants.length > selected ? variants[selected] : List.of();
 		this.cardNames = new String[vs.size() + 1];
 		this.cardFrom = new String[vs.size() + 1];
-		cardNames[0] = Ui.fitSmall(this.textRenderer, file ? notIn : vanillaLabel, tw);
+		cardNames[0] = Ui.fitSmall(this.textRenderer, file ? absent : vanillaLabel, tw);
 		cardFrom[0] = file ? Text.translatable("resourcepackstudio.studio.game_default").getString() : "Minecraft";
 		java.nio.file.Path drawings = EditorScreen.drawingsPack();
 		for (int i = 0; i < vs.size(); i++) {
@@ -1358,7 +1359,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private static final int SIDE_PAD = 16;
 	private static final int HEAD = 56;
 	private static final int ITEM_H = 24;
-	private static final int CATROW_H = 26;
+	private static final int CATROW_H = 24;
 	private static final int HEADER_ROW_H = 24;
 	private static final Identifier STUDIO_ICON = Identifier.of(ResourcePackStudio.MOD_ID, "icon.png");
 
@@ -1442,10 +1443,10 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 
 	private void layout() {
 		float pwF = this.width * 0.81F;
-		float phF = pwF * (800.0F / 1560.0F);
+		float phF = pwF * 0.57F;
 		if (phF > this.height * 0.92F) {
 			phF = this.height * 0.92F;
-			pwF = phF * (1560.0F / 800.0F);
+			pwF = phF / 0.57F;
 		}
 		this.pw = Math.round(pwF);
 		this.ph = Math.round(phF);
@@ -1518,7 +1519,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		x += is + 8;
 		Text title = Ui.bold(sideTitle);
 		Ui.drawCenteredLine(ctx, this.textRenderer, title, x, mid, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, cText());
-		x += this.textRenderer.getWidth(title) + 22;
+		x += Ui.widthBold(this.textRenderer, sideTitle) + 22;
 
 		boolean mineOn = activeCat == CAT_MINE && search.text().isBlank();
 		x = topTab(ctx, x, "grid", Text.translatable("resourcepackstudio.tab.browse").getString(), -1, !mineOn,
@@ -1557,15 +1558,15 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	                   int mouseX, int mouseY, Runnable action) {
 		Text t = Ui.text(label);
 		String c = count > 0 ? Integer.toString(count) : null;
-		int cwid = c == null ? 0 : this.textRenderer.getWidth(Ui.small(c)) + 10;
-		int w = 10 + 13 + 7 + this.textRenderer.getWidth(t) + (c == null ? 0 : 7 + cwid) + 10;
+		int cwid = c == null ? 0 : Ui.widthSmall(this.textRenderer, c) + 10;
+		int w = 10 + 13 + 7 + Ui.width(this.textRenderer, label) + (c == null ? 0 : 7 + cwid) + 10;
 		boolean over = Draw.inside(mouseX, mouseY, x, py, w, TOP_H);
 		int fg = on ? cText() : over ? cBody() : cMuted();
 		int mid = py + TOP_H / 2;
 		ic(ctx, icon, x + 10, mid - 6.5F, 13, fg);
 		Ui.drawCenteredLine(ctx, this.textRenderer, t, x + 30, mid, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, fg);
 		if (c != null) {
-			int bx = x + 30 + this.textRenderer.getWidth(t) + 7;
+			int bx = x + 30 + Ui.width(this.textRenderer, label) + 7;
 			rr(ctx, bx, mid - 7, cwid, 14, 7, on ? (0x55 << 24 | (cAccent() & 0xFFFFFF)) : pc(0xFF232832, 0xFFEEF0F4));
 			Ui.drawCenteredLine(ctx, this.textRenderer, Ui.small(c), bx + 5, mid, Ui.SMALL_H, Ui.SMALL_D,
 				Ui.TOP_SMALL, on ? (Theme.isDark() ? 0xFFFFFFFF : cAccent()) : cMuted());
@@ -1616,7 +1617,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			ic(ctx, CAT_ICONS[cat], x + 9, mid - 6.5F, 13, on ? cText() : cMuted());
 			String count = Integer.toString(catCounts[cat]);
 			Text ct = Ui.small(count);
-			int cwid = this.textRenderer.getWidth(ct);
+			int cwid = Ui.widthSmall(this.textRenderer, count);
 			Ui.drawCenteredLine(ctx, this.textRenderer, ct, x + w - 8 - cwid, mid, Ui.SMALL_H, Ui.SMALL_D,
 				Ui.TOP_SMALL, cFaint());
 			String label = Text.translatable(CAT_KEYS[cat]).getString();
@@ -1658,7 +1659,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private int statusBtn(DrawContext ctx, String label, int right, boolean primary, boolean enabled,
 	                      int mouseX, int mouseY, Runnable action) {
 		Text t = primary ? Ui.bold(label) : Ui.text(label);
-		int w = this.textRenderer.getWidth(t) + 24;
+		int w = (primary ? Ui.widthBold(this.textRenderer, label) : Ui.width(this.textRenderer, label)) + 24;
 		int h = 24;
 		int x = right - w;
 		int y = statusY + (STATUS_H - h) / 2;
@@ -1727,7 +1728,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		int tx = cx + HEAD + 14;
 		renderTools(ctx, mouseX, mouseY);
 		int room = (toolEditW > 0 ? toolEditX - 12 : cx + cw) - tx;
-		Ui.drawTop(ctx, this.textRenderer, Ui.title(Ui.fitBold(this.textRenderer, headerTitle, room)), tx, cy + 10,
+		Ui.drawTop(ctx, this.textRenderer, Ui.title(fitTitle(headerTitle, room)), tx, cy + 10,
 			Ui.TOP_TITLE, cText());
 		if (StudioIndex.result() != null) {
 			Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, headerSub, room)), tx,
@@ -1744,7 +1745,19 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		Ui.drawTop(ctx, this.textRenderer,
 			Ui.small(Text.translatable(cur.file() ? "resourcepackstudio.studio.versions_hint_file"
 				: "resourcepackstudio.studio.versions_hint").getString()),
-			cx + this.textRenderer.getWidth(st) + 10, listTop + Ui.BODY_H - Ui.SMALL_H, Ui.TOP_SMALL, cFaint());
+			cx + Ui.widthBold(this.textRenderer, sec) + 10, listTop + Ui.BODY_H - Ui.SMALL_H, Ui.TOP_SMALL, cFaint());
+	}
+
+	private String fitTitle(String s, int room) {
+		if (Ui.widthTitle(this.textRenderer, s) <= room) {
+			return s;
+		}
+		String e = "...";
+		int n = s.length();
+		while (n > 1 && Ui.widthTitle(this.textRenderer, s.substring(0, n) + e) > room) {
+			n--;
+		}
+		return s.substring(0, n).stripTrailing() + e;
 	}
 
 	private static String categoryNote(int cat) {
@@ -1837,8 +1850,8 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		if (!searching && activeCat != CAT_MINE) {
 			String all = Text.translatable("resourcepackstudio.studio.filter.all").getString();
 			String chg = Text.translatable("resourcepackstudio.studio.filter.changed").getString();
-			int w2 = this.textRenderer.getWidth(Ui.small(chg)) + 14;
-			int w1 = this.textRenderer.getWidth(Ui.small(all)) + 14;
+			int w2 = Ui.widthSmall(this.textRenderer, chg) + 14;
+			int w1 = Ui.widthSmall(this.textRenderer, all) + 14;
 			int ph2 = 18;
 			int bx = x + w - w2;
 			pill(ctx, chg, bx, colTop - 2, w2, ph2, changedOnly, mouseX, mouseY, () -> {
@@ -2010,10 +2023,10 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		boolean picked = StudioIndex.selected(it) != null;
 		if (!count.isEmpty()) {
 			Text ct = Ui.small(count);
-			int bw = Math.max(16, this.textRenderer.getWidth(ct) + 9);
+			int bw = Math.max(16, Ui.widthSmall(this.textRenderer, count) + 9);
 			right -= bw;
 			rr(ctx, right, mid - 7, bw, 14, 7, picked ? (0x55000000 | (cAccent() & 0xFFFFFF)) : pc(0xFF232832, 0xFFEEF0F4));
-			Ui.drawCenteredLine(ctx, this.textRenderer, ct, right + (bw - this.textRenderer.getWidth(ct)) / 2, mid,
+			Ui.drawCenteredLine(ctx, this.textRenderer, ct, right + (bw - Ui.widthSmall(this.textRenderer, count)) / 2, mid,
 				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, picked ? (Theme.isDark() ? 0xFFFFFFFF : cAccent()) : cMuted());
 			right -= 6;
 		} else if (picked) {
@@ -2220,20 +2233,20 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		this.toolEditW = 0;
 		this.toolImportW = 0;
 		StudioItem it = items.get(selected);
-		if (!EditorScreen.editable(it)) {
+		if (!EditorScreen.editable(it) || it.file()) {
 			return;
 		}
 		this.toolY = cy + (HEAD - TOOL_H) / 2;
 		int right = cx + cw;
 		if (it.parts().size() == 1) {
 			String imp = Text.translatable(importing ? "resourcepackstudio.import.waiting" : "resourcepackstudio.import.card").getString();
-			this.toolImportW = this.textRenderer.getWidth(Ui.text(imp)) + 40;
+			this.toolImportW = Ui.width(this.textRenderer, imp) + 40;
 			this.toolImportX = right - toolImportW;
 			toolButton(ctx, "upload", imp, toolImportX, toolY, toolImportW, false, mouseX, mouseY);
 			right = toolImportX - 8;
 		}
 		String edit = Text.translatable("resourcepackstudio.mine.edit_short").getString();
-		this.toolEditW = this.textRenderer.getWidth(Ui.bold(edit)) + 40;
+		this.toolEditW = Ui.widthBold(this.textRenderer, edit) + 40;
 		this.toolEditX = right - toolEditW;
 		toolButton(ctx, "pencil", edit, toolEditX, toolY, toolEditW, true, mouseX, mouseY);
 	}
