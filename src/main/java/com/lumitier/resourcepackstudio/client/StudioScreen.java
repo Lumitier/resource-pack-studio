@@ -2063,6 +2063,22 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			renderPackPage(ctx, mouseX, mouseY);
 			return;
 		}
+		if (activeCat == CAT_MINE && search.text().isBlank()) {
+			// Meine Packs ohne offenes Pack: Hinweis statt eines fremden Eintrags.
+			int mx = cx + cw / 2;
+			int my = cy + (statusY - cy) / 2 - 40;
+			rr(ctx, mx - 26, my - 26, 52, 52, 14, cField());
+			ic(ctx, "package", mx - 12, my - 12, 24, cMuted());
+			String t = Text.translatable(mine.isEmpty() ? "resourcepackstudio.mine.none_title"
+				: "resourcepackstudio.mine.pick_title").getString();
+			String sub = Text.translatable(mine.isEmpty() ? "resourcepackstudio.mine.none_sub"
+				: "resourcepackstudio.mine.pick_sub").getString();
+			Ui.drawTop(ctx, this.textRenderer, Ui.bold(t), mx - Ui.widthBold(this.textRenderer, t) / 2, my + 40,
+				Ui.TOP_BODY, cText());
+			Ui.drawTop(ctx, this.textRenderer, Ui.small(sub), mx - Ui.widthSmall(this.textRenderer, sub) / 2,
+				my + 40 + Ui.BODY_H + 10, Ui.TOP_SMALL, cMuted());
+			return;
+		}
 		boolean scanning = StudioIndex.scanning();
 		PackScanner.Result r = StudioIndex.result();
 		if (r == null || items.isEmpty()) {

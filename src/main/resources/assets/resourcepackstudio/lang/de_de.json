@@ -194,5 +194,9 @@
   "resourcepackstudio.note.mods": "Wirkt im Spiel nur, wenn diese Mod installiert ist.",
   "resourcepackstudio.note.shaders": "Core-Shader können bei Updates kaputtgehen - bitte testen.",
   "resourcepackstudio.note.lang": "Texte ersetzen nur die Zeilen, die in der Datei stehen.",
-  "resourcepackstudio.studio.file_absent": "Nicht im Pack"
+  "resourcepackstudio.studio.file_absent": "Nicht im Pack",
+  "resourcepackstudio.mine.none_title": "Noch keine Packs",
+  "resourcepackstudio.mine.none_sub": "Wähle unter Durchsuchen Versionen aus und klick auf \"Texture Pack erstellen\".",
+  "resourcepackstudio.mine.pick_title": "Wähle ein Pack",
+  "resourcepackstudio.mine.pick_sub": "Klick links auf eines deiner Packs, um zu sehen und zu ändern, was drin ist."
 }

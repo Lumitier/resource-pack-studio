@@ -194,5 +194,9 @@
   "resourcepackstudio.note.mods": "Only shows in game if that mod is installed.",
   "resourcepackstudio.note.shaders": "Core shaders can break with game updates - test them.",
   "resourcepackstudio.note.lang": "Texts only replace the lines the file contains.",
-  "resourcepackstudio.studio.file_absent": "Not included"
+  "resourcepackstudio.studio.file_absent": "Not included",
+  "resourcepackstudio.mine.none_title": "No packs yet",
+  "resourcepackstudio.mine.none_sub": "Pick versions under Browse and click \"Create texture pack\".",
+  "resourcepackstudio.mine.pick_title": "Pick a pack",
+  "resourcepackstudio.mine.pick_sub": "Click one of your packs on the left to see and change what's inside."
 }
