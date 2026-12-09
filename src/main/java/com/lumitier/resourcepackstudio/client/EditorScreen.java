@@ -187,7 +187,7 @@ public final class EditorScreen extends Screen {
 	private static final int TOOL_BTN = 24;
 	private static final int BTN_H = 18;
 	private static final int GAP = 4;
-	private static final int RIGHT_W = 158;
+	private static final int RIGHT_W = 180;
 	private static final int TOOL_W = 32;
 
 	public EditorScreen(Screen parent, StudioItem item, PackScanner.Variant start, String name) {
@@ -196,6 +196,11 @@ public final class EditorScreen extends Screen {
 		this.item = item;
 		this.title = name;
 
+		if (item.file() && (start == null || StudioIndex.isVanilla(start))) {
+			// Lose Datei ohne Vanilla-Vorlage: mit dem Bild aus dem ersten Pack anfangen,
+			// nicht mit einer leeren Flaeche.
+			start = firstVariant(item);
+		}
 		List<StudioItem.Part> parts = item.parts();
 		boolean isStrip = false;
 		byte[] meta = null;
@@ -235,6 +240,12 @@ public final class EditorScreen extends Screen {
 		this.sv = new NativeImage(64, 64, true);
 		this.svTexture = new NativeImageBackedTexture(() -> "Resource Pack Studio colour field", sv);
 		MinecraftClient.getInstance().getTextureManager().registerTexture(svId, svTexture);
+	}
+
+	private static PackScanner.Variant firstVariant(StudioItem item) {
+		PackScanner.Result r = StudioIndex.result();
+		List<PackScanner.Variant> vs = r == null ? null : r.variants().get(item);
+		return vs == null || vs.isEmpty() ? null : vs.get(0);
 	}
 
 	/** "particle/explosion_3" -> "4" (Partikel), "block/oak_log_top" -> "oak log top". */
@@ -997,10 +1008,18 @@ public final class EditorScreen extends Screen {
 	private void button(DrawContext ctx, int x, int y, int w, int h, String label, boolean on, boolean off, int mx, int my) {
 		boolean hov = !off && Draw.inside(mx, my, x, y, w, h);
 		Surface.row(ctx, x, y, w, h, on ? Theme.TOGGLE_ON : hov ? Theme.FIELD_HOVER : Theme.FIELD);
+		int fg = on ? 0xFFFFFFFF : off ? Theme.TEXT_FAINT : Theme.TEXT;
+		if (Ui.width(this.textRenderer, label) > w - 6 && Ui.widthSmall(this.textRenderer, label) <= w - 4) {
+			// Zu eng fuer Fliesstext (z. B. "512"): kleine Schrift statt "5...".
+			int tw = Ui.widthSmall(this.textRenderer, label);
+			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(label), x + (w - tw) / 2, y, h,
+				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, fg);
+			return;
+		}
 		String t = Ui.fit(this.textRenderer, label, w - 6);
 		int tw = Ui.width(this.textRenderer, t);
 		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(t), x + (w - tw) / 2, y, h,
-			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, on ? 0xFFFFFFFF : off ? Theme.TEXT_FAINT : Theme.TEXT);
+			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, fg);
 	}
 
 	private void smallButton(DrawContext ctx, int x, int y, int w, int h, String label, int mx, int my, int action) {

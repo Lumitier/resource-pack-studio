@@ -185,5 +185,6 @@
   "resourcepackstudio.mine.none_title": "Noch keine Packs",
   "resourcepackstudio.mine.none_sub": "Wähle unter Durchsuchen Versionen aus und klick auf \"Texture Pack erstellen\".",
   "resourcepackstudio.mine.pick_title": "Wähle ein Pack",
-  "resourcepackstudio.mine.pick_sub": "Klick links auf eines deiner Packs, um zu sehen und zu ändern, was drin ist."
+  "resourcepackstudio.mine.pick_sub": "Klick links auf eines deiner Packs, um zu sehen und zu ändern, was drin ist.",
+  "resourcepackstudio.create.saved.one": "%s Datei · resourcepacks/%s"
 }

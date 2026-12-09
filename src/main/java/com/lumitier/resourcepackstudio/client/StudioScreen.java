@@ -940,7 +940,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			this.dialog = Dialog.DONE;
 			this.dlgTitle = Text.translatable("resourcepackstudio.mine.saved_title").getString();
 			this.dlgLine1 = b.name();
-			this.dlgLine2 = Text.translatable("resourcepackstudio.create.saved",
+			this.dlgLine2 = Text.translatable("resourcepackstudio.create.saved" + (b.textures() == 1 ? ".one" : ""),
 				b.textures(), b.file().getFileName().toString()).getString();
 			this.dlgLine3 = "";
 			this.okLabel = "";
@@ -962,7 +962,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			this.dialog = Dialog.DONE;
 			this.dlgTitle = Text.translatable("resourcepackstudio.create.done").getString();
 			this.dlgLine1 = b.name();
-			this.dlgLine2 = Text.translatable("resourcepackstudio.create.saved",
+			this.dlgLine2 = Text.translatable("resourcepackstudio.create.saved" + (b.textures() == 1 ? ".one" : ""),
 				b.textures(), b.file().getFileName().toString()).getString();
 			this.dlgLine3 = Text.translatable("resourcepackstudio.create.enable.desc").getString();
 			this.okLabel = Text.translatable("resourcepackstudio.create.enable").getString();
