@@ -2255,15 +2255,6 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, fg);
 	}
 
-	/** Etwas heller (dunkles Thema) oder dunkler (helles Thema) - fuer Hover. */
-	private static int hoverOf(int c) {
-		int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
-		float f = Theme.isDark() ? 1.12F : 0.9F;
-		r = Math.min(255, Math.round(r * f));
-		g = Math.min(255, Math.round(g * f));
-		b = Math.min(255, Math.round(b * f));
-		return 0xFF000000 | (r << 16) | (g << 8) | b;
-	}
 
 	// ---- Hinweis bei Himmeln ---------------------------------------------
 
