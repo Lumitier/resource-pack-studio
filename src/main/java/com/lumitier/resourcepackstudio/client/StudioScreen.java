@@ -81,8 +81,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 
 	// Lage - wie im Hub
 	private int px, py, pw, ph;
-	private int sx, sy, sw, sh;
-	private int cx, cy, cw, ch;
+	private int cx, cy, cw;
 	private int listTop, listBottom;
 	private int sideTop, sideBottom;
 	private int cols, colW;
@@ -108,7 +107,6 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private List<PackScanner.Variant>[] variants = new List[0];
 	private String[] cardNames = new String[0];
 	private String headerTitle = "";
-	private String headerCount = "";
 	private String headerSub = "";
 	/** Kleine Zeile unter dem Namen einer Karte: woher die Version kommt. */
 	private String[] cardFrom = new String[0];
@@ -117,13 +115,8 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private String vanillaLabel = "";
 	private String emptyLabel = "";
 	private String scanningLabel = "";
-	private String rescanLabel = "";
 	private String failedLabel = "";
 
-	// Knopf "Rescan" oben rechts - Lage fuer Klicks
-	private int rescanX, rescanY, rescanW, rescanH;
-	// Knopf "Alles abwaehlen" links daneben - nur, wenn etwas gewaehlt ist
-	private int clearX, clearW;
 	private String clearLabel = "";
 
 	// ---- Pack erstellen ------------------------------------------------
@@ -140,9 +133,6 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private String formatLabel = "";
 	private String zipLabel = "";
 	private String folderLabel = "";
-	/** "Pack bearbeiten" oben rechts - nur, wenn es eigene Packs gibt. */
-	private int editX, editW;
-	private String editLabel = "";
 	/** Zeilen im Oeffnen-Dialog: Lage fuer den Klick. */
 	private List<PackScanner.Pack> openPacks = List.of();
 	private int openListY, openRowH = 22;
@@ -186,7 +176,6 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private String createLabel = "";
 
 	// Lage fuer Klicks
-	private int createX, createY, createW;
 	private int dlgX, dlgY, dlgW, dlgH;
 	private int okX, okY, okW;
 	private int noX, noY, noW;
@@ -201,6 +190,9 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		super(Text.translatable("resourcepackstudio.studio.title"));
 		this.parent = parent;
 		this.selected = Math.max(0, indexOf(lastItem));
+		if (activeCat != CAT_MINE && !items.isEmpty()) {
+			activeCat = category(items.get(selected));
+		}
 	}
 
 	// ------------------------------------------------------------------
@@ -218,7 +210,6 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		this.vanillaLabel = Text.translatable("resourcepackstudio.studio.vanilla").getString();
 		this.emptyLabel = Text.translatable("resourcepackstudio.studio.empty").getString();
 		this.scanningLabel = Text.translatable("resourcepackstudio.studio.scanning").getString();
-		this.rescanLabel = Text.translatable("resourcepackstudio.studio.rescan").getString();
 		this.clearLabel = Text.translatable("resourcepackstudio.clear.button").getString();
 		this.failedLabel = Text.translatable("resourcepackstudio.studio.failed").getString();
 		this.sideTitle = Text.translatable("resourcepackstudio.studio.title").getString();
@@ -367,17 +358,14 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private static final int CAT_SKIES = 6;
 	private static final int CAT_SOUNDS = 7;
 	private static final int CAT_MODELS = 8;
-	private static final int CAT_COUNT = 15;
 	/** "Meine Packs": ganz oben, eigene Zeilen statt Items. */
 	private static final int CAT_MINE = 15;
 	/** Zeile fuer ein eigenes Pack: PACK_ROW - Index in {@link #mine}. */
 	private static final int PACK_ROW = -1000;
 
-
 	private static boolean isPackRow(int row) {
 		return row <= PACK_ROW;
 	}
-
 
 	private static boolean isCatRow(int row) {
 		return row <= CAT_ROW && row > CAT_ROW - 100;
@@ -398,23 +386,6 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 
 	/** rowItem-Wert fuer den Kopf einer Kategorie: -10 - Kategorie. */
 	private static final int CAT_ROW = -10;
-
-	/**
-	 * Offene Kategorien. Bei jedem Oeffnen des Studios ist alles zu - auch
-	 * nach einem Neustart. Ein Fensterwechsel (init) aendert nichts daran.
-	 */
-	private final java.util.Set<Integer> expanded = new java.util.HashSet<>(java.util.Set.of(CAT_MINE));
-
-	/**
-	 * Waehrend einer Suche: zugeklappte Kategorien. Bei einer Suche ist erst
-	 * einmal alles offen (sonst saehe man die Treffer nicht), man kann aber
-	 * trotzdem zuklappen. Wird geleert, sobald das Suchfeld leer ist.
-	 */
-	private final java.util.Set<Integer> searchCollapsed = new java.util.HashSet<>();
-
-	private boolean isOpen(int cat) {
-		return search.text().isBlank() ? expanded.contains(cat) : !searchCollapsed.contains(cat);
-	}
 
 	private String[] rowCount = new String[0];
 
@@ -521,6 +492,9 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			}
 		}
 		catCounts[CAT_MINE] = mine.size();
+		if (activeCat >= CAT_MODELS && activeCat != CAT_MINE && catCounts[activeCat] == 0) {
+			activeCat = CAT_ITEMS;
+		}
 
 		boolean searching = !q.isEmpty();
 		if (searching || activeCat == CAT_MINE) {
@@ -639,7 +613,6 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			this.items = StudioIndex.items();
 			this.selected = indexOf(keep);
 			buildNames();
-			buildRows();
 		}
 		// Neue Suche: Die Liste der eigenen Packs kann sich geaendert haben.
 		this.variants = new List[items.size()];
@@ -696,9 +669,6 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		StudioItem cur = items.get(selected);
 		this.headerTitle = cur.sound() ? cur.id().substring(StudioItems.SOUND_ID.length()) : itemNames[selected];
 		boolean file = cur.file();
-		int n = variants.length > selected ? variants[selected].size() : 0;
-		String key = cur.sound() ? "resourcepackstudio.studio.count.sound" : "resourcepackstudio.studio.count";
-		this.headerCount = Text.translatable(key + (n == 1 ? ".one" : ".many"), n).getString();
 		PackScanner.Variant ch = StudioIndex.selected(cur);
 		String notIn = Text.translatable("resourcepackstudio.studio.not_in_pack").getString();
 		String absent = Text.translatable("resourcepackstudio.studio.file_absent").getString();
@@ -818,18 +788,6 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		renderSidebar(ctx, mouseX, mouseY);
 		renderStatus(ctx, mouseX, mouseY);
 		renderContent(ctx, mouseX, mouseY);
-	}
-
-	private void renderCreateButton(DrawContext ctx, int mouseX, int mouseY) {
-		boolean any = StudioIndex.selectionCount() > 0;
-		boolean hover = any && Draw.inside(mouseX, mouseY, createX, createY, createW, BTN_H);
-		Draw.hLine(ctx, sx + Metrics.PAD, createY - 5, sw - Metrics.PAD * 2, Theme.DIVIDER);
-		int fill = !any ? Theme.FIELD : (hover ? hoverOf(Theme.TOGGLE_ON) : Theme.TOGGLE_ON);
-		Surface.row(ctx, createX, createY, createW, BTN_H, fill);
-		Ui.drawCenteredIn(ctx, this.textRenderer,
-			Ui.bold(Ui.fitBold(this.textRenderer, createLabel, createW - 12)),
-			createX + (createW - Math.min(Ui.widthBold(this.textRenderer, createLabel), createW - 12)) / 2,
-			createY, BTN_H, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, any ? 0xFFFFFFFF : Theme.TEXT_FAINT);
 	}
 
 	/** Dialog oeffnen: Name eingeben. */
@@ -1457,17 +1415,11 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		this.listX = px + CAT_W;
 		this.colTop = py + TOP_H + 12;
 		this.colBottom = statusY - 8;
-		// Die Liste ist die alte "Seitenleiste" - so passen Rollen und Klicks.
-		this.sx = listX;
-		this.sy = py + TOP_H;
-		this.sw = LIST_W;
-		this.sh = statusY - sy;
 		this.sideTop = colTop + 30;
 		this.sideBottom = colBottom;
 		this.cx = listX + LIST_W + SIDE_PAD + 4;
 		this.cy = py + TOP_H + SIDE_PAD;
 		this.cw = px + pw - SIDE_PAD - 8 - cx;
-		this.ch = statusY - cy;
 		this.listTop = cy + HEAD + 18;
 		this.listBottom = statusY - 8;
 		this.cols = Math.max(1, (cw + CARD_GAP) / (CARD_MIN_W + CARD_GAP));
@@ -1578,8 +1530,43 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		return x + w + 4;
 	}
 
+	/** Pfeil hoch/runter: naechster Eintrag der Liste, die Liste rollt mit. */
+	private boolean moveSelection(int dir) {
+		int at = -1;
+		for (int i = 0; i < rowItem.length; i++) {
+			if (rowItem[i] == selected) {
+				at = i;
+				break;
+			}
+		}
+		for (int i = at + dir; i >= 0 && i < rowItem.length; i += dir) {
+			if (rowItem[i] < 0) {
+				continue;
+			}
+			selected = rowItem[i];
+			lastItem = items.get(selected).id();
+			packPage = false;
+			scroll = 0;
+			int view = sideBottom - sideTop;
+			if (rowY[i] < sideScroll) {
+				sideScroll = Math.max(0, rowY[i] - (i > 0 && rowItem[i - 1] < 0 ? rowH[i - 1] : 0));
+			} else if (rowY[i] + rowH[i] > sideScroll + view) {
+				sideScroll = rowY[i] + rowH[i] - view;
+			}
+			refreshLabels();
+			return true;
+		}
+		return at < 0 && rowItem.length > 0 && selectFirstRow();
+	}
+
+	private boolean selectFirstRow() {
+		selectFirst();
+		return true;
+	}
+
 	/** Nach dem Wechsel der Kategorie den ersten Eintrag zeigen. */
 	private void selectFirst() {
+		this.packPage = false;
 		for (int row : rowItem) {
 			if (row >= 0) {
 				if (selected != row) {
@@ -1849,13 +1836,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		}
 	}
 
-
-	private int lastMouseX, lastMouseY;
-
 	private void renderSidebar(DrawContext ctx, int mouseX, int mouseY) {
-		this.lastMouseX = mouseX;
-		this.lastMouseY = mouseY;
-		this.sideTip = null;
 		int x = listX + 10;
 		int w = LIST_W - 20;
 		boolean searching = !search.text().isBlank();
@@ -1936,46 +1917,16 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		this.hits.add(new Hit(x, y, w, h, action));
 	}
 
-	// Kleine Symbole, 9x9 - Pixel fuer Pixel wie im Editor.
-	private static final String[] G_CLOSE = {"#.......#", ".#.....#.", "..#...#..", "...#.#...", "....#....",
-		"...#.#...", "..#...#..", ".#.....#.", "#.......#"};
-	private static final String[] G_UPLOAD = {"....#....", "...###...", "..#.#.#..", "....#....", "....#....",
-		"....#....", "#.......#", "#.......#", "#########"};
-	private static final String[] G_EDIT = {"......##.", ".....#..#", "....#..#.", "...#..#..", "..#..#...",
-		".#..#....", "#..#.....", "##.......", "###......"};
-	private static final int ICON_BTN = 15;
-
-	/** Ein Symbol in einem kleinen Knopf; hell beim Ueberfahren. @return ob die Maus darauf ist */
-	private boolean iconButton(DrawContext ctx, String[] g, int x, int y, int mx, int my, int colour, int hoverColour) {
-		boolean h = Draw.inside(mx, my, x, y, ICON_BTN, ICON_BTN);
-		if (h) {
-			Surface.row(ctx, x, y, ICON_BTN, ICON_BTN, Theme.FIELD_HOVER);
-		}
-		int ox = x + (ICON_BTN - 9) / 2;
-		int oy = y + (ICON_BTN - 9) / 2;
-		int c = h ? hoverColour : colour;
-		for (int r = 0; r < g.length; r++) {
-			for (int k = 0; k < g[r].length(); k++) {
-				if (g[r].charAt(k) == '#') {
-					ctx.fill(ox + k, oy + r, ox + k + 1, oy + r + 1, c);
-				}
-			}
-		}
-		return h;
-	}
-
-	/** Kurzer Hinweis neben der Maus, nach allem anderen gezeichnet. */
-	private String sideTip;
-	private int sideTipX, sideTipY;
-
 	/** Kachel mit dem Anfangsbuchstaben - steht fuer ein Pack (links und im Kopf der Pack-Seite). */
 	private void packBadge(DrawContext ctx, String name, int x, int y, int size, boolean strong) {
-		int base = Theme.TOGGLE_ON & 0x00FFFFFF;
-		Surface.row(ctx, x, y, size, size, base | (strong ? 0x66000000 : 0x38000000));
+		int base = cAccent() & 0x00FFFFFF;
+		boolean dark = Theme.isDark();
+		rr(ctx, x, y, size, size, Math.max(4, size / 4), base | (strong ? (dark ? 0x66000000 : 0x33000000)
+			: (dark ? 0x38000000 : 0x1F000000)));
 		String letter = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.ROOT);
 		int lw = Ui.widthBold(this.textRenderer, letter);
 		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.bold(letter), x + (size - lw) / 2, y, size,
-			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, 0xFFFFFFFF);
+			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, dark ? 0xFFFFFFFF : cAccent());
 	}
 
 	/** Ein eigenes Pack: Buchstabe, Name, darunter Anzahl und Format. Hervorgehoben, wenn es offen ist. */
@@ -2095,14 +2046,16 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		int rows = (cards + cols - 1) / cols;
 		int extra = vs.isEmpty() ? Ui.advance(Ui.BODY_H, Ui.BODY_D, 0) + 12 : 0;
 		int fileH = fileContentHeight(item, vs);
-		this.contentHeight = rows * (CARD_H + CARD_GAP) + extra + fileH + (editing != null ? EDIT_BAR_H + 8 : 0);
+		this.contentHeight = rows * (CARD_H + CARD_GAP) + extra + fileH;
 		int gt = gridTop();
-		int maxScroll = Math.max(0, contentHeight - (listBottom - gt));
+		// Beim Bearbeiten liegt unten die Leiste - der Inhalt endet darueber.
+		int bottom = editing != null ? listBottom - EDIT_BAR_H - 8 : listBottom;
+		int maxScroll = Math.max(0, contentHeight - (bottom - gt));
 		if (scroll > maxScroll) {
 			scroll = maxScroll;
 		}
 		PackScanner.Variant chosen = StudioIndex.selected(item);
-		boolean inList = mouseY >= gt && mouseY < listBottom;
+		boolean inList = mouseY >= gt && mouseY < bottom;
 
 		if (item.sound()) {
 			renderVolume(ctx, mouseX, mouseY);
@@ -2110,12 +2063,12 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			renderSkyHint(ctx);
 		}
 
-		ctx.enableScissor(cx - 2, gt, cx + cw + 2, listBottom);
-		Sdf.clip(new ScreenRect(cx - 2, gt, cw + 4, listBottom - gt));
+		ctx.enableScissor(cx - 2, gt, cx + cw + 2, bottom);
+		Sdf.clip(new ScreenRect(cx - 2, gt, cw + 4, bottom - gt));
 		for (int i = 0; i < cards; i++) {
 			int bx = cx + (i % cols) * (colW + CARD_GAP);
 			int by = gt + (i / cols) * (CARD_H + CARD_GAP) - scroll;
-			if (by + CARD_H < gt || by > listBottom) {
+			if (by + CARD_H < gt || by > bottom) {
 				continue;
 			}
 			boolean hover = inList && Draw.inside(mouseX, mouseY, bx, by, colW, CARD_H);
@@ -2134,8 +2087,8 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		}
 		Sdf.clip(null);
 		ctx.disableScissor();
-		drawBar(ctx, contentBarX(), gt, listBottom - gt, contentHeight, scroll,
-			dragBar == BAR_CONTENT || hoverBar(mouseX, mouseY, contentBarX(), gt, listBottom - gt));
+		drawBar(ctx, contentBarX(), gt, bottom - gt, contentHeight, scroll,
+			dragBar == BAR_CONTENT || hoverBar(mouseX, mouseY, contentBarX(), gt, bottom - gt));
 		if (editing != null) {
 			renderEditBar(ctx, mouseX, mouseY);
 		}
@@ -2155,7 +2108,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private double dragGrab;
 
 	private int sideBarX() {
-		return sx + sw - 7;
+		return listX + LIST_W - 7;
 	}
 
 	/** Im rechten Rand des Panels, neben den Karten. */
@@ -2236,12 +2189,6 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private int volTrackX, volY;
 	private boolean volDragging;
 
-	/** Oberkante der Karten: bei Sounds unter der Lautstaerke-Zeile. */
-	/** Zeile unter dem Titel ("2 Versionen, gewaehlt: Vanilla"). */
-	private static final int SUB_H = Ui.SMALL_H + 10;
-	/** Knopfzeile "Bearbeiten / PNG importieren". */
-	private static final int TOOLS_H = 22 + 12;
-
 	/** Oberkante unter Untertitel und Knoepfen - dort beginnen Lautstaerke, Himmel-Hinweis und Karten. */
 	private int itemTop() {
 		if (items.isEmpty()) {
@@ -2260,7 +2207,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	private int toolEditX, toolImportX, toolY, toolEditW, toolImportW;
-	private static final int TOOL_H = 22;
+	private static final int TOOL_H = 26;
 
 	/** Knoepfe rechts im Kopf: Bearbeiten (Stift), PNG importieren (Pfeil). */
 	private void renderTools(DrawContext ctx, int mouseX, int mouseY) {
@@ -2301,7 +2248,6 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		Ui.drawCenteredLine(ctx, this.textRenderer, primary ? Ui.bold(label) : Ui.text(label), x + 30, y + TOOL_H / 2,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, fg);
 	}
-
 
 	// ---- Hinweis bei Himmeln ---------------------------------------------
 
@@ -2407,34 +2353,26 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	 * Textur gross, mit klar beschrifteten Knoepfen.
 	 */
 	private void renderPackPage(DrawContext ctx, int mouseX, int mouseY) {
-		// Auf die Mitte der Grossbuchstaben des Titels ausgerichtet (gemessen:
-		// Versalien von cy+13 bis cy+27), nicht auf die Kopfzeile.
-		int bs = 20;
-		packBadge(ctx, editing.name(), cx, cy + 20 - bs / 2, bs, true);
-		int tx = cx + bs + 10;
-		Ui.drawTop(ctx, this.textRenderer, Ui.title(editing.name()), tx, cy + 10, Ui.TOP_TITLE, Theme.TEXT);
+		// Kopf wie bei einem Eintrag: grosses Pack-Zeichen, Name, Angaben, Knoepfe rechts.
+		packBadge(ctx, editing.name(), cx, cy, HEAD, true);
+		int tx = cx + HEAD + 14;
 		int n = packEntries.size();
-		String meta = Text.translatable(n == 1 ? "resourcepackstudio.mine.count.one" : "resourcepackstudio.mine.count.many", n).getString()
-			+ "   " + (editing.zip() ? ".zip" : Text.translatable("resourcepackstudio.format.folder").getString());
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(meta), tx + Ui.widthTitle(this.textRenderer, editing.name()) + 8,
-			cy + 10 + Ui.TITLE_H - Ui.SMALL_H, Ui.TOP_SMALL, Theme.TEXT_FAINT);
-
-		int bh = Metrics.SEARCH_H;
-		this.pageBtnY = cy + (Metrics.TITLE_H - bh) / 2;
+		int bh = TOOL_H;
+		this.pageBtnY = cy + (HEAD - bh) / 2;
 		String save = Text.translatable("resourcepackstudio.mine.save").getString();
 		String close = Text.translatable("resourcepackstudio.mine.close").getString();
-		this.pageSaveW = Ui.widthBold(this.textRenderer, save) + 24;
+		this.pageSaveW = Ui.widthBold(this.textRenderer, save) + 40;
 		this.pageSaveX = cx + cw - pageSaveW;
-		this.pageCloseW = Ui.width(this.textRenderer, close) + 20;
-		this.pageCloseX = pageSaveX - 6 - pageCloseW;
-		boolean hs = Draw.inside(mouseX, mouseY, pageSaveX, pageBtnY, pageSaveW, bh);
-		boolean hc = Draw.inside(mouseX, mouseY, pageCloseX, pageBtnY, pageCloseW, bh);
-		Surface.row(ctx, pageCloseX, pageBtnY, pageCloseW, bh, hc ? Theme.FIELD_HOVER : Theme.FIELD);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(close), pageCloseX + 10, pageBtnY, bh,
-			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, hc ? Theme.TEXT : Theme.TEXT_MUTED);
-		Surface.row(ctx, pageSaveX, pageBtnY, pageSaveW, bh, hs ? hoverOf(Theme.TOGGLE_ON) : Theme.TOGGLE_ON);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.bold(save), pageSaveX + 12, pageBtnY, bh,
-			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, 0xFFFFFFFF);
+		this.pageCloseW = Ui.width(this.textRenderer, close) + 40;
+		this.pageCloseX = pageSaveX - 8 - pageCloseW;
+		toolButton(ctx, "close", close, pageCloseX, pageBtnY, pageCloseW, false, mouseX, mouseY);
+		toolButton(ctx, "check", save, pageSaveX, pageBtnY, pageSaveW, true, mouseX, mouseY);
+		int room = pageCloseX - 12 - tx;
+		Ui.drawTop(ctx, this.textRenderer, Ui.title(fitTitle(editing.name(), room)), tx, cy + 10, Ui.TOP_TITLE, cText());
+		String meta = Text.translatable(n == 1 ? "resourcepackstudio.mine.count.one" : "resourcepackstudio.mine.count.many", n).getString()
+			+ "   \u00b7   " + (editing.zip() ? ".zip" : Text.translatable("resourcepackstudio.format.folder").getString());
+		Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, meta, room)), tx,
+			cy + 10 + Ui.TITLE_H + 9, Ui.TOP_SMALL, cMuted());
 
 		if (pageSel >= n) {
 			pageSel = n - 1;
@@ -2466,24 +2404,18 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			StudioItem it = items.get(item);
 			PackScanner.Variant v = StudioIndex.selected(it);
 			boolean sel = i == pageSel;
-			// Genau wie die Karten der Versionen: Schatten, Glas, blauer Rand wenn gewaehlt.
-			Surface.shadowCard(ctx, x, y, colW, TILE_H, 3, 2, Theme.SHADOW_CARD);
-			int fill = sel ? Theme.ROW_SELECTED : hover ? Theme.CARD_HOVER : Theme.CARD;
-			if (!Surface.glassCard(ctx, x, y, colW, TILE_H, fill)) {
-				Surface.card(ctx, x, y, colW, TILE_H, fill);
-			}
-			if (sel) {
-				Draw.roundedOutline(ctx, x, y, colW, TILE_H, 6, Theme.TOGGLE_ON);
-			}
-			drawPreview(ctx, it, v, x + (colW - PREVIEW) / 2, y + CARD_PAD, PREVIEW);
-			String name = Ui.fitSmall(this.textRenderer, itemNames[item], colW - 8);
-			int nw = Ui.widthSmall(this.textRenderer, name);
-			Ui.drawTop(ctx, this.textRenderer, Ui.small(name), x + (colW - nw) / 2, y + CARD_PAD + PREVIEW + 6,
-				Ui.TOP_SMALL, sel ? Theme.TEXT : Theme.TEXT_MUTED);
-			String from = v == null ? "" : Ui.fitSmall(this.textRenderer, v.pack().name(), colW - 8);
-			int fw = Ui.widthSmall(this.textRenderer, from);
-			Ui.drawTop(ctx, this.textRenderer, Ui.small(from), x + (colW - fw) / 2,
-				y + CARD_PAD + PREVIEW + 6 + Ui.SMALL_H + 4, Ui.TOP_SMALL, Theme.TEXT_FAINT);
+			// Wie die Karten der Versionen: flach, Bildflaeche oben, Akzentrand wenn gewaehlt.
+			rr(ctx, x, y, colW, TILE_H, 10, sel ? cAccent() : hover ? cCardLineHover() : cCardLine());
+			int in = sel ? 2 : 1;
+			rr(ctx, x + in, y + in, colW - in * 2, TILE_H - in * 2, 10 - in, hover && !sel ? cCardHover() : cCard());
+			int aw = colW - CARD_PAD * 2;
+			rr(ctx, x + CARD_PAD, y + CARD_PAD, aw, ART_H, 7, cField());
+			drawPreview(ctx, it, v, x + CARD_PAD + (aw - PREVIEW) / 2, y + CARD_PAD + (ART_H - PREVIEW) / 2, PREVIEW);
+			int ty = y + CARD_PAD + ART_H + 8;
+			Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, itemNames[item], colW - CARD_PAD * 2 - 2)),
+				x + CARD_PAD + 1, ty, Ui.TOP_SMALL, sel ? cText() : cBody());
+			String from = v == null ? "" : Ui.fitSmall(this.textRenderer, v.pack().name(), colW - CARD_PAD * 2 - 2);
+			Ui.drawTop(ctx, this.textRenderer, Ui.small(from), x + CARD_PAD + 1, ty + Ui.SMALL_H + 4, Ui.TOP_SMALL, cFaint());
 		}
 		Sdf.clip(null);
 		ctx.disableScissor();
@@ -2496,16 +2428,15 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	/** Rechts: die gewaehlte Textur gross, Name, Herkunft, und was man damit tun kann. */
 	private void renderInspector(DrawContext ctx, int x, int y, int w, int h, int mx, int my) {
 		pageHits.clear();
-		if (!Surface.glassCard(ctx, x, y, w, h, Theme.CARD)) {
-			Surface.card(ctx, x, y, w, h, Theme.CARD);
-		}
+		rr(ctx, x, y, w, h, 10, cCardLine());
+		rr(ctx, x + 1, y + 1, w - 2, h - 2, 9, cCard());
 		int p = 12;
 		if (packEntries.isEmpty() || pageSel < 0) {
 			List<String> lines = Ui.wrap(this.textRenderer,
 				Text.translatable("resourcepackstudio.mine.empty_pack").getString(), w - p * 2);
 			int ly = y + p;
 			for (String l : lines) {
-				Ui.drawTop(ctx, this.textRenderer, Ui.small(l), x + p, ly, Ui.TOP_SMALL, Theme.TEXT_MUTED);
+				Ui.drawTop(ctx, this.textRenderer, Ui.small(l), x + p, ly, Ui.TOP_SMALL, cMuted());
 				ly += Ui.SMALL_H + 5;
 			}
 			return;
@@ -2514,19 +2445,19 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		StudioItem it = items.get(item);
 		PackScanner.Variant v = StudioIndex.selected(it);
 		int big = Math.min(96, w - p * 2);
-		Surface.row(ctx, x + (w - big) / 2 - 6, y + p, big + 12, big + 12, Theme.FIELD);
+		rr(ctx, x + (w - big) / 2 - 6, y + p, big + 12, big + 12, 8, cField());
 		drawPreview(ctx, it, v, x + (w - big) / 2, y + p + 6, big);
 		int ty = y + p + big + 12 + 10;
 		Ui.drawTop(ctx, this.textRenderer, Ui.bold(Ui.fitBold(this.textRenderer, itemNames[item], w - p * 2)),
-			x + p, ty, Ui.TOP_BODY, Theme.TEXT);
+			x + p, ty, Ui.TOP_BODY, cText());
 		ty += Ui.BODY_H + 6;
 		String from = v == null ? "" : Text.translatable("resourcepackstudio.mine.from", v.pack().name()).getString();
 		Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, from, w - p * 2)),
-			x + p, ty, Ui.TOP_SMALL, Theme.TEXT_FAINT);
+			x + p, ty, Ui.TOP_SMALL, cFaint());
 		ty += Ui.SMALL_H + 12;
 
 		int bw = w - p * 2;
-		int bh = 20;
+		int bh = 24;
 		if (EditorScreen.editable(it)) {
 			inspectorButton(ctx, x + p, ty, bw, bh, "resourcepackstudio.mine.edit", true, false, mx, my, P_EDIT);
 			ty += bh + 5;
@@ -2537,17 +2468,24 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			inspectorButton(ctx, x + p, ty, bw, bh, "resourcepackstudio.import.card", false, false, mx, my, P_IMPORT);
 			ty += bh + 5;
 		}
-		inspectorButton(ctx, x + p, ty + 4, bw, bh, "resourcepackstudio.mine.remove", false, true, mx, my, P_REMOVE);
+		ctx.fill(x + p, ty + 2, x + w - p, ty + 3, cLine());
+		inspectorButton(ctx, x + p, ty + 9, bw, bh, "resourcepackstudio.mine.remove", false, true, mx, my, P_REMOVE);
 	}
 
 	private void inspectorButton(DrawContext ctx, int x, int y, int w, int h, String key, boolean primary,
 	                             boolean danger, int mx, int my, int action) {
 		boolean hov = Draw.inside(mx, my, x, y, w, h);
-		int fill = primary ? (hov ? hoverOf(Theme.TOGGLE_ON) : Theme.TOGGLE_ON) : hov ? Theme.FIELD_HOVER : Theme.FIELD;
-		Surface.row(ctx, x, y, w, h, fill);
+		if (primary) {
+			rr(ctx, x, y, w, h, 7, hov ? hoverOf(cAccent()) : cAccent());
+		} else if (danger) {
+			rr(ctx, x, y, w, h, 7, hov ? (Theme.WARN & 0x00FFFFFF | 0x26000000) : 0x00000000);
+		} else {
+			rr(ctx, x, y, w, h, 7, cFieldLine());
+			rr(ctx, x + 1, y + 1, w - 2, h - 2, 6, hov ? pc(0xFF262B34, 0xFFE6E9EE) : cField());
+		}
 		String label = Ui.fit(this.textRenderer, Text.translatable(key).getString(), w - 10);
 		int lw = primary ? Ui.widthBold(this.textRenderer, label) : Ui.width(this.textRenderer, label);
-		int colour = primary ? 0xFFFFFFFF : danger ? (hov ? Theme.WARN : Anim.alpha(Theme.WARN, 0.8F)) : hov ? Theme.TEXT : Theme.TEXT_MUTED;
+		int colour = primary ? 0xFFFFFFFF : danger ? Theme.WARN : cText();
 		Ui.drawCenteredIn(ctx, this.textRenderer, primary ? Ui.bold(label) : Ui.text(label), x + (w - lw) / 2, y, h,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, colour);
 		pageHits.add(new int[] {x, y, w, h, action});
@@ -2555,29 +2493,25 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 
 	/** Letzte Kachel: gestrichelter Rahmen, Plus, "Textur hinzufuegen". */
 	private void drawAddTile(DrawContext ctx, int x, int y, boolean hover) {
-		int c = hover ? Theme.TOGGLE_ON : Theme.DIVIDER;
-		for (int i = 0; i < colW; i += 6) {
-			ctx.fill(x + i, y, x + Math.min(i + 3, colW), y + 1, c);
-			ctx.fill(x + i, y + TILE_H - 1, x + Math.min(i + 3, colW), y + TILE_H, c);
+		int c = hover ? cAccent() : cCardLineHover();
+		for (int i = 6; i < colW - 6; i += 7) {
+			ctx.fill(x + i, y, x + Math.min(i + 4, colW - 6), y + 1, c);
+			ctx.fill(x + i, y + TILE_H - 1, x + Math.min(i + 4, colW - 6), y + TILE_H, c);
 		}
-		for (int i = 0; i < TILE_H; i += 6) {
-			ctx.fill(x, y + i, x + 1, y + Math.min(i + 3, TILE_H), c);
-			ctx.fill(x + colW - 1, y + i, x + colW, y + Math.min(i + 3, TILE_H), c);
+		for (int i = 6; i < TILE_H - 6; i += 7) {
+			ctx.fill(x, y + i, x + 1, y + Math.min(i + 4, TILE_H - 6), c);
+			ctx.fill(x + colW - 1, y + i, x + colW, y + Math.min(i + 4, TILE_H - 6), c);
 		}
-		int cxm = x + colW / 2;
-		int cym = y + CARD_PAD + PREVIEW / 2;
-		int arm = PREVIEW / 5;
-		int pc2 = hover ? Theme.TOGGLE_ON : Theme.TEXT_FAINT;
-		ctx.fill(cxm - arm, cym - 1, cxm + arm + 1, cym + 1, pc2);
-		ctx.fill(cxm - 1, cym - arm, cxm + 1, cym + arm + 1, pc2);
+		int s = 22;
+		ic(ctx, "plus", x + (colW - s) / 2.0F, y + CARD_PAD + (ART_H - s) / 2.0F, s, hover ? cAccent() : cFaint());
 		String label = Ui.fitSmall(this.textRenderer, Text.translatable("resourcepackstudio.mine.add").getString(), colW - 8);
 		int lw = Ui.widthSmall(this.textRenderer, label);
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(label), x + (colW - lw) / 2, y + CARD_PAD + PREVIEW + 6,
-			Ui.TOP_SMALL, hover ? Theme.TEXT : Theme.TEXT_MUTED);
+		Ui.drawTop(ctx, this.textRenderer, Ui.small(label), x + (colW - lw) / 2, y + CARD_PAD + ART_H + 8,
+			Ui.TOP_SMALL, hover ? cText() : cMuted());
 	}
 
 	private boolean packPageClick(double mx, double my) {
-		int bh = Metrics.SEARCH_H;
+		int bh = TOOL_H;
 		if (Draw.inside(mx, my, pageSaveX, pageBtnY, pageSaveW, bh)) {
 			saveEditing();
 			return true;
@@ -2648,7 +2582,9 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		this.packPage = false;
 		this.addHint = true;
 		this.addedLabel = null;
-		expanded.add(CAT_ITEMS);
+		if (activeCat == CAT_MINE) {
+			activeCat = CAT_ITEMS;
+		}
 		buildRows(false);
 		refreshLabels();
 	}
@@ -2667,8 +2603,8 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		this.editBarX = cx;
 		this.editBarW = cw;
 		this.editBarY = listBottom - EDIT_BAR_H;
-		Surface.row(ctx, editBarX, editBarY, editBarW, EDIT_BAR_H, Theme.PANEL | 0xFF000000);
-		Draw.roundedOutline(ctx, editBarX, editBarY, editBarW, EDIT_BAR_H, 6, Theme.DIVIDER);
+		rr(ctx, editBarX, editBarY, editBarW, EDIT_BAR_H, 9, 0xFF000000 | cAccent());
+		rr(ctx, editBarX + 1, editBarY + 1, editBarW - 2, EDIT_BAR_H - 2, 8, cCard());
 		packBadge(ctx, editing.name(), editBarX + 6, editBarY + (EDIT_BAR_H - 16) / 2, 16, true);
 
 		String back = Text.translatable("resourcepackstudio.mine.back", editing.name()).getString();
@@ -2676,7 +2612,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		this.editBackX = editBarX + editBarW - editBackW - 5;
 		int bh = EDIT_BAR_H - 8;
 		boolean hb = Draw.inside(mouseX, mouseY, editBackX, editBarY + 4, editBackW, bh);
-		Surface.row(ctx, editBackX, editBarY + 4, editBackW, bh, hb ? hoverOf(Theme.TOGGLE_ON) : Theme.TOGGLE_ON);
+		rr(ctx, editBackX, editBarY + 4, editBackW, bh, 6, hb ? hoverOf(cAccent()) : cAccent());
 		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.bold(back), editBackX + 10, editBarY + 4, bh,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, 0xFFFFFFFF);
 
@@ -2690,9 +2626,10 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			this.editAddW = Ui.width(this.textRenderer, add) + 20;
 			this.editAddX = editBackX - 6 - editAddW;
 			boolean ha = Draw.inside(mouseX, mouseY, editAddX, editBarY + 4, editAddW, bh);
-			Surface.row(ctx, editAddX, editBarY + 4, editAddW, bh, ha ? Theme.FIELD_HOVER : Theme.FIELD);
+			rr(ctx, editAddX, editBarY + 4, editAddW, bh, 6, cFieldLine());
+			rr(ctx, editAddX + 1, editBarY + 5, editAddW - 2, bh - 2, 5, ha ? pc(0xFF262B34, 0xFFE6E9EE) : cField());
 			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(add), editAddX + 10, editBarY + 4, bh,
-				Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, inPack ? (ha ? Theme.WARN : Theme.TEXT_MUTED) : (ha ? Theme.TEXT : Theme.TOGGLE_ON));
+				Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, inPack ? (ha ? Theme.WARN : cBody()) : (ha ? cText() : cAccent()));
 		}
 		int msgRight = editAddW > 0 ? editAddX : editBackX;
 
@@ -2704,7 +2641,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		} else {
 			msg = Text.translatable(addHint ? "resourcepackstudio.mine.add_hint" : "resourcepackstudio.mine.editing_hint",
 				editing.name()).getString();
-			colour = Theme.TEXT_MUTED;
+			colour = cBody();
 		}
 		int tx = editBarX + 6 + 16 + 8;
 		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(Ui.fit(this.textRenderer, msg, msgRight - tx - 8)),
@@ -2740,48 +2677,6 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		}, "Resource Pack Studio - Import");
 		t.setDaemon(true);
 		t.start();
-	}
-
-	/** "Bild importieren": Pfeil nach oben aus einer Schale. */
-	private void drawImportCard(DrawContext ctx, int x, int y, boolean hover) {
-		int fill = hover ? Theme.CARD_HOVER : Theme.CARD;
-		if (!Surface.glassCard(ctx, x, y, colW, CARD_H, fill)) {
-			Surface.card(ctx, x, y, colW, CARD_H, fill);
-		}
-		Draw.roundedOutline(ctx, x, y, colW, CARD_H, 6, hover ? Theme.TOGGLE_ON : Theme.DIVIDER);
-		int cxm = x + colW / 2;
-		int cym = y + CARD_PAD + PREVIEW / 2;
-		int arm = PREVIEW / 4;
-		int c = hover ? Theme.TEXT : Theme.TEXT_FAINT;
-		ctx.fill(cxm - 1, cym - arm, cxm + 1, cym + arm / 2, c);
-		for (int i = 0; i < arm / 2 + 1; i++) {
-			ctx.fill(cxm - i - 1, cym - arm + i, cxm + i + 1, cym - arm + i + 2, c);
-		}
-		ctx.fill(cxm - arm, cym + arm - 2, cxm + arm + 1, cym + arm, c);
-		ctx.fill(cxm - arm, cym + arm / 2, cxm - arm + 2, cym + arm, c);
-		ctx.fill(cxm + arm - 1, cym + arm / 2, cxm + arm + 1, cym + arm, c);
-		String name = Text.translatable(importing ? "resourcepackstudio.import.waiting" : "resourcepackstudio.import.card").getString();
-		int nw = Ui.widthSmall(this.textRenderer, name);
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(name), x + (colW - nw) / 2, y + CARD_PAD + PREVIEW + 6,
-			Ui.TOP_SMALL, hover ? Theme.TEXT : Theme.TEXT_MUTED);
-	}
-
-	private void drawAddCard(DrawContext ctx, int x, int y, boolean hover) {
-		int fill = hover ? Theme.CARD_HOVER : Theme.CARD;
-		if (!Surface.glassCard(ctx, x, y, colW, CARD_H, fill)) {
-			Surface.card(ctx, x, y, colW, CARD_H, fill);
-		}
-		Draw.roundedOutline(ctx, x, y, colW, CARD_H, 6, hover ? Theme.TOGGLE_ON : Theme.DIVIDER);
-		int cxm = x + colW / 2;
-		int cym = y + CARD_PAD + PREVIEW / 2;
-		int arm = PREVIEW / 4;
-		int c = hover ? Theme.TEXT : Theme.TEXT_FAINT;
-		ctx.fill(cxm - arm, cym - 1, cxm + arm + 1, cym + 1, c);
-		ctx.fill(cxm - 1, cym - arm, cxm + 1, cym + arm + 1, c);
-		String name = Text.translatable("resourcepackstudio.editor.add").getString();
-		int nw = Ui.widthSmall(this.textRenderer, name);
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(name), x + (colW - nw) / 2, y + CARD_PAD + PREVIEW + 6,
-			Ui.TOP_SMALL, hover ? Theme.TEXT : Theme.TEXT_MUTED);
 	}
 
 	private void drawCard(DrawContext ctx, int x, int y, StudioItem item, PackScanner.Variant v,
@@ -3241,6 +3136,10 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 					packPage = false;
 					scroll = 0;
 				}
+				if (!search.text().isBlank()) {
+					// Treffer gewaehlt: die Liste merkt sich seine Kategorie fuer danach.
+					activeCat = category(items.get(rowItem[i]));
+				}
 				if (selected != rowItem[i]) {
 					selected = rowItem[i];
 					lastItem = items.get(selected).id();
@@ -3287,7 +3186,6 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			}
 			return true;
 		}
-
 
 		// Karten
 		// Lautstaerke-Schieber (nur bei Sounds)
@@ -3394,6 +3292,10 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			}
 			// Nichts durchlassen: Tasten gehoeren dem Dialog, nicht dem
 			// Suchfeld darunter.
+			return true;
+		}
+		int k = input.getKeycode();
+		if ((k == GLFW.GLFW_KEY_UP || k == GLFW.GLFW_KEY_DOWN) && moveSelection(k == GLFW.GLFW_KEY_DOWN ? 1 : -1)) {
 			return true;
 		}
 		// Das Suchfeld zuerst. Escape leert es bzw. nimmt den Fokus - erst
