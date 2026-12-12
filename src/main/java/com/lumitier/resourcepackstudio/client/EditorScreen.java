@@ -317,7 +317,7 @@ public final class EditorScreen extends ScaledScreen {
 				}
 			}
 			Identifier id = vanillaId(item, part, suffix);
-			IoSupplier<InputStream> in = id == null ? null : Minecraft.getInstance().getVanillaPackResources()
+			IoSupplier<InputStream> in = id == null ? null : Minecraft.getInstance().getVanillaPackResources().fullResources()
 				.getResource(PackType.CLIENT_RESOURCES, id);
 			if (in != null) {
 				try (InputStream s = in.get()) {
