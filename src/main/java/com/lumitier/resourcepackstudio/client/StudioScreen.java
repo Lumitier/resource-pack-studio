@@ -1475,7 +1475,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		int mid = py + TOP_H / 2;
 		int b = 26;
 		int x = px + 10;
-		iconBtn(ctx, "chev_left", x, mid - b / 2, b, false, mouseX, mouseY, this::close);
+		iconBtn(ctx, "chev_left", x, mid - b / 2, b, false, mouseX, mouseY, this::onClose);
 		x += b + 10;
 		int is = 22;
 		if (!Sdf.roundedTexture(ctx, STUDIO_ICON, x, mid - is / 2, is, is, 5, -1)) {
@@ -1505,7 +1505,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 
 		int right = px + pw - 12;
 		right -= b;
-		iconBtn(ctx, "close", right, mid - b / 2, b, false, mouseX, mouseY, this::close);
+		iconBtn(ctx, "close", right, mid - b / 2, b, false, mouseX, mouseY, this::onClose);
 		right -= 8 + b;
 		boolean scanning = StudioIndex.scanning();
 		iconBtn(ctx, scanning ? "spinner" : "refresh", right, mid - b / 2, b, scanning, mouseX, mouseY, () -> {
