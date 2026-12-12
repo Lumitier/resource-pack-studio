@@ -318,7 +318,7 @@ public final class EditorScreen extends ScaledScreen {
 			}
 			Identifier id = vanillaId(item, part, suffix);
 			IoSupplier<InputStream> in = id == null ? null : Minecraft.getInstance().getVanillaPackResources()
-				.fullResources(PackType.CLIENT_RESOURCES, id);
+				.getResource(PackType.CLIENT_RESOURCES, id);
 			if (in != null) {
 				try (InputStream s = in.get()) {
 					return s.readAllBytes();
@@ -1741,7 +1741,7 @@ public final class EditorScreen extends ScaledScreen {
 				zoomStep(1);
 				return true;
 			}
-			if (key == com.mojang.blaze3d.platform.InputConstants.KEY_MINUS || key == com.mojang.blaze3d.platform.InputConstants.KEY_SUBTRACT) {
+			if (key == com.mojang.blaze3d.platform.InputConstants.KEY_MINUS || key == 333 /* Ziffernblock Minus */) {
 				zoomStep(-1);
 				return true;
 			}
