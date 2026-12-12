@@ -1657,10 +1657,45 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		this.hits.add(new Hit(x, fy, w, CATROW_H, StudioScreen::openStudioFolder));
 	}
 
+	/**
+	 * Ordner im Dateimanager oeffnen. 26.3 hat die Methoden von Util.OS
+	 * umbenannt - per Reflexion klappt es mit jedem Namen, den es gibt.
+	 */
+	private static void openFolder(java.nio.file.Path dir) throws Exception {
+		Object os = net.minecraft.util.Util.getPlatform();
+		for (java.lang.reflect.Method m : os.getClass().getMethods()) {
+			if (m.getParameterCount() != 1) {
+				continue;
+			}
+			Class<?> t = m.getParameterTypes()[0];
+			String n = m.getName().toLowerCase(java.util.Locale.ROOT);
+			if (!n.startsWith("open")) {
+				continue;
+			}
+			if (t == java.nio.file.Path.class) {
+				m.invoke(os, dir);
+				return;
+			}
+		}
+		for (java.lang.reflect.Method m : os.getClass().getMethods()) {
+			if (m.getParameterCount() == 1 && m.getName().toLowerCase(java.util.Locale.ROOT).startsWith("open")) {
+				Class<?> t = m.getParameterTypes()[0];
+				if (t == java.io.File.class) {
+					m.invoke(os, dir.toFile());
+					return;
+				}
+				if (t == java.net.URI.class) {
+					m.invoke(os, dir.toUri());
+					return;
+				}
+			}
+		}
+	}
+
 	private static void openStudioFolder() {
 		try {
 			java.nio.file.Files.createDirectories(ResourcePackStudio.packsDir());
-			net.minecraft.util.Util.getPlatform().openPath(ResourcePackStudio.packsDir());
+			openFolder(ResourcePackStudio.packsDir());
 		} catch (Exception e) {
 			ResourcePackStudio.LOGGER.warn("[Resource Pack Studio] Could not open {}", ResourcePackStudio.packsDir(), e);
 		}
