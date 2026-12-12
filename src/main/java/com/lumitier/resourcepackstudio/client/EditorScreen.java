@@ -1372,7 +1372,7 @@ public final class EditorScreen extends ScaledScreen {
 		}
 
 		int[] p = pixelAt(mx, my);
-		if (p == null || (button != GLFW.GLFW_MOUSE_BUTTON_LEFT && button != GLFW.GLFW_MOUSE_BUTTON_RIGHT)) {
+		if (p == null || (button != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && button != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT)) {
 			return super.scaledMouseClicked(click, doubled);
 		}
 		boolean right = button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
@@ -1624,9 +1624,9 @@ public final class EditorScreen extends ScaledScreen {
 	@Override
 	public boolean keyPressed(KeyEvent input) {
 		int key = input.key();
-		boolean ctrl = (input.hasControlDown() & GLFW.GLFW_MOD_CONTROL) != 0;
-		boolean sh = (input.hasControlDown() & GLFW.GLFW_MOD_SHIFT) != 0;
-		if (key == GLFW.GLFW_KEY_TAB && (hexFocus || rgbField != 0)) {
+		boolean ctrl = input.hasControlDown();
+		boolean sh = input.hasShiftDown();
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_TAB && (hexFocus || rgbField != 0)) {
 			// Tab: HEX -> R -> G -> B -> HEX
 			int at = hexFocus ? 0 : rgbField;
 			if (hexFocus) {
@@ -1645,17 +1645,17 @@ public final class EditorScreen extends ScaledScreen {
 			return true;
 		}
 		if (rgbField != 0) {
-			if (key == GLFW.GLFW_KEY_BACKSPACE) {
+			if (key == com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE) {
 				if (rgbText.length() > 0) {
 					rgbText.setLength(rgbText.length() - 1);
 				}
 				return true;
 			}
-			if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+			if (key == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || key == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) {
 				commitRgb();
 				return true;
 			}
-			if (key == GLFW.GLFW_KEY_ESCAPE) {
+			if (key == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
 				rgbField = 0;
 				rgbText.setLength(0);
 				return true;
@@ -1737,16 +1737,16 @@ public final class EditorScreen extends ScaledScreen {
 				fit();
 				return true;
 			}
-			if (key == GLFW.GLFW_KEY_EQUAL || key == GLFW.GLFW_KEY_KP_ADD) {
+			if (key == com.mojang.blaze3d.platform.InputConstants.KEY_EQUALS || key == com.mojang.blaze3d.platform.InputConstants.KEY_ADD) {
 				zoomStep(1);
 				return true;
 			}
-			if (key == GLFW.GLFW_KEY_MINUS || key == GLFW.GLFW_KEY_KP_SUBTRACT) {
+			if (key == com.mojang.blaze3d.platform.InputConstants.KEY_MINUS || key == com.mojang.blaze3d.platform.InputConstants.KEY_SUBTRACT) {
 				zoomStep(-1);
 				return true;
 			}
-			if (frames.size() > 1 && (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT)) {
-				frame = (frame + (key == GLFW.GLFW_KEY_RIGHT ? 1 : frames.size() - 1)) % frames.size();
+			if (frames.size() > 1 && (key == com.mojang.blaze3d.platform.InputConstants.KEY_LEFT || key == com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT)) {
+				frame = (frame + (key == com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT ? 1 : frames.size() - 1)) % frames.size();
 				viewDirty = true;
 				coloursDirty = true;
 				return true;
