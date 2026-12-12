@@ -106,6 +106,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Lumitier/lumilib
+          # Studio 2.4 braucht die neue LumiLib-API (Branch design/catalog-tiles).
+          ref: design/catalog-tiles
           path: .lumilib
 
       - name: Publish LumiLib to the local Maven folder
