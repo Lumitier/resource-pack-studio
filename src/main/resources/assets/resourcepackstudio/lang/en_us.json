@@ -1,4 +1,12 @@
 {
+  "resourcepackstudio.group.studio": "Studio",
+  "resourcepackstudio.option.open": "Open Studio",
+  "resourcepackstudio.option.open.desc": "Browse every texture your packs have for an item.",
+  "resourcepackstudio.option.rescan": "Rescan packs",
+  "resourcepackstudio.option.rescan.desc": "Search your resource packs again, e.g. after adding new ones.",
+  "resourcepackstudio.option.open_folder.desc": "Packs placed here are searched too, without showing up in Minecraft's pack list.",
+  "resourcepackstudio.option.language": "Language",
+  "resourcepackstudio.option.language.desc": "Set in LumiLib's own settings - it switches the studio and all other mods built on LumiLib at once.",
   "resourcepackstudio.studio.title": "Resource Pack Studio",
   "resourcepackstudio.studio.summary": "%s packs · %s picked",
   "resourcepackstudio.studio.vanilla": "Vanilla",
