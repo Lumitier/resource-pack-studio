@@ -1,4 +1,12 @@
 {
+  "resourcepackstudio.group.studio": "Studio",
+  "resourcepackstudio.option.open": "Studio öffnen",
+  "resourcepackstudio.option.open.desc": "Alle Texturen deiner Packs für ein Item durchsehen.",
+  "resourcepackstudio.option.rescan": "Packs neu suchen",
+  "resourcepackstudio.option.rescan.desc": "Deine Resource Packs neu durchsuchen, z. B. nach neuen Packs.",
+  "resourcepackstudio.option.open_folder.desc": "Packs hier werden mit durchsucht, tauchen aber nicht in Minecrafts Pack-Liste auf.",
+  "resourcepackstudio.option.language": "Sprache",
+  "resourcepackstudio.option.language.desc": "Wird in den Einstellungen von LumiLib gewählt - das stellt das Studio und alle anderen Mods auf LumiLib auf einmal um.",
   "resourcepackstudio.studio.title": "Resource Pack Studio",
   "resourcepackstudio.studio.summary": "%s Packs · %s gewählt",
   "resourcepackstudio.studio.vanilla": "Vanilla",
