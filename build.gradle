@@ -26,7 +26,7 @@ dependencies {
 	// LumiLib - ab Phase 2 Pflicht: Das Studio benutzt ihre Oberflaeche.
 	// transitive = false, sonst will Gradle LumiLibs eigene Abhaengigkeiten
 	// (YACL, Mod Menu ...) aufloesen und scheitert daran.
-	implementation("com.lumitier.lumilib:lumilib:2.3.0") { transitive = false }
+	implementation("com.lumitier.lumilib:lumilib:2.4.0-beta.1") { transitive = false }
 }
 
 processResources {
