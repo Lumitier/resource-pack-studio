@@ -1111,9 +1111,9 @@ public final class EditorScreen extends ScaledScreen {
 		// Vorher/Nachher (Zweit- und Hauptfarbe), HEX, R, G, B
 		int fh = 30;
 		int sw = 40;
-		swatch(ctx, x, y, sw, fh / 2, secondary);
-		swatch(ctx, x, y + fh / 2, sw, fh - fh / 2, primary);
-		Draw.roundedOutline(ctx, x, y, sw, fh, 0, StudioScreen.cFieldLine());
+		// Haupt- und Zweitfarbe als zwei eigene, glatte Felder (vorn gross, hinten klein versetzt).
+		swatch(ctx, x + 12, y + 10, sw - 12, fh - 10, secondary);
+		swatch(ctx, x, y, sw - 12, fh - 10, primary);
 		hits.add(new int[] {x, y, sw, fh, 403});
 		if (Draw.inside(mx, my, x, y, sw, fh)) {
 			tip(key("swap") + "  (X)", x + sw / 2, y + fh + 6);
@@ -1218,10 +1218,11 @@ public final class EditorScreen extends ScaledScreen {
 	}
 
 	/** Runder Griff auf Farbfeld und Reglern: weisser Ring, innen die Farbe. Normale Flaechen, liegen ueber dem Verlauf. */
+	/** Runder Griff als glatte Flaechen (vorher Pixel-Kreise mit Treppen). */
 	private static void knob(DrawContext ctx, int cx, int cy, int r, int fill) {
-		Draw.dot(ctx, cx, cy, r + 1, 0x66000000);
-		Draw.dot(ctx, cx, cy, r, 0xFFFFFFFF);
-		Draw.dot(ctx, cx, cy, r - 2, fill);
+		StudioScreen.rr(ctx, cx - r - 1, cy - r, 2 * r + 2, 2 * r + 2, r + 1, 0x55000000);
+		StudioScreen.rr(ctx, cx - r, cy - r, 2 * r, 2 * r, r, 0xFFFFFFFF);
+		StudioScreen.rr(ctx, cx - r + 2, cy - r + 2, 2 * r - 4, 2 * r - 4, r - 2, 0xFF000000 | fill);
 	}
 
 	private int palette(DrawContext ctx, int x, int y, int w, String key, int[] colours, int action, int mx, int my,
@@ -1237,8 +1238,8 @@ public final class EditorScreen extends ScaledScreen {
 			int cy = y + (i / per) * (cell + gap);
 			boolean sel = colours[i] == primary;
 			if (sel) {
-				Draw.roundedRect(ctx, cx - 3, cy - 3, cell + 6, cell + 6, 6, StudioScreen.cAccent());
-				Draw.roundedRect(ctx, cx - 1, cy - 1, cell + 2, cell + 2, 5, StudioScreen.cBar());
+				StudioScreen.rr(ctx, cx - 3, cy - 3, cell + 6, cell + 6, 7, StudioScreen.cAccent());
+				StudioScreen.rr(ctx, cx - 2, cy - 2, cell + 4, cell + 4, 6, StudioScreen.cBar());
 			}
 			swatch(ctx, cx, cy, cell, cell, colours[i]);
 			hits.add(new int[] {cx, cy, cell, cell, action + i});
@@ -1257,20 +1258,39 @@ public final class EditorScreen extends ScaledScreen {
 		swatch(ctx, x, y, s, s, argb);
 	}
 
+	/**
+	 * Farbfeld mit glatten Ecken und feiner Linie - wie im LumiLib-Farbwaehler.
+	 * Durchsichtige Farben: links die Farbe voll, rechts die echte Deckkraft
+	 * ueber einem feinen, hellen Karo. Vorher: grobes 2x2-Karo unter dem
+	 * ganzen Feld und eckige Kanten.
+	 */
 	private void swatch(DrawContext ctx, int x, int y, int w, int h, int argb) {
 		if (w <= 0 || h <= 0) {
 			return;
 		}
-		if ((argb >>> 24) != 0xFF) {
-			int hw = w / 2;
-			int hh = h / 2;
-			ctx.fill(x, y, x + hw, y + hh, 0xFFE1E4E9);
-			ctx.fill(x + hw, y, x + w, y + hh, 0xFF9AA0A8);
-			ctx.fill(x, y + hh, x + hw, y + h, 0xFF9AA0A8);
-			ctx.fill(x + hw, y + hh, x + w, y + h, 0xFFE1E4E9);
+		int r = Math.max(2, Math.min(5, Math.min(w, h) / 3));
+		StudioScreen.rr(ctx, x - 1, y - 1, w + 2, h + 2, r + 1, StudioScreen.pc(0x2EFFFFFF, 0x26000000));
+		if ((argb >>> 24) == 0xFF) {
+			StudioScreen.rr(ctx, x, y, w, h, r, argb);
+			return;
 		}
-		ctx.fill(x, y, x + w, y + h, argb);
-		Draw.roundedOutline(ctx, x, y, w, h, 0, StudioScreen.pc(0x1FFFFFFF, 0x22000000));
+		StudioScreen.rr(ctx, x, y, w, h, r, 0xFFFFFFFF);
+		int half = w / 2;
+		int in = r / 2 + 1;
+		for (int row = 0; row * 3 < h - 2 * in; row++) {
+			for (int col = 0; half + col * 3 < w - in; col++) {
+				if ((row + col) % 2 == 1) {
+					int cx = x + half + col * 3;
+					int cy = y + in + row * 3;
+					StudioScreen.rr(ctx, cx, cy, Math.min(3, x + w - in - cx), Math.min(3, y + h - in - cy), 0,
+						0xFFD9D9D9);
+				}
+			}
+		}
+		StudioScreen.rr(ctx, x, y, w, h, r, argb);
+		int solid = 0xFF000000 | argb;
+		StudioScreen.rr(ctx, x, y, half, h, r, solid);
+		StudioScreen.rr(ctx, x + half - r, y, r, h, 0, solid);
 	}
 
 	private void tip(String text, int x, int y) {
