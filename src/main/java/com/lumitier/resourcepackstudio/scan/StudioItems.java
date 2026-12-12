@@ -77,6 +77,90 @@ public final class StudioItems {
 	/** Die drei Dimensionen, in der Reihenfolge der Sidebar. */
 	public static final String[] SKY_DIMS = {"world0", "world-1", "world1"};
 
+	// ------------------------------------------------------------------
+	// Alles Uebrige eines Packs: jede Datei unter assets/, die kein
+	// Vanilla-Bild, kein Sound und kein Himmel ist.
+	// ------------------------------------------------------------------
+
+	public static final String FILE_ID = "file:";
+	public static final String FILE_GROUP = "file/";
+	/** Teil-Pfad, der schon der volle Pfad im Pack ist. */
+	public static final String RAW = "raw:";
+
+	/** Kategorien der Dateien, in dieser Reihenfolge in der Seitenleiste. */
+	public static final String[] FILE_CATS = {"models", "lang", "fonts", "shaders", "optifine", "mods", "other"};
+
+	/**
+	 * Kategorie einer Datei (Pfad klein, ab der Wurzel des Packs), oder null,
+	 * wenn sie nicht als eigener Eintrag erscheinen soll.
+	 */
+	public static String fileCategory(String path) {
+		if (path.endsWith("/") || !path.startsWith("assets/")) {
+			return null;
+		}
+		String rest = path.substring("assets/".length());
+		int slash = rest.indexOf('/');
+		if (slash <= 0) {
+			return null;
+		}
+		String ns = rest.substring(0, slash);
+		String r = rest.substring(slash + 1);
+		if (r.isEmpty() || r.startsWith(".")) {
+			return null;
+		}
+		// Animations-Daten reisen mit ihrem Bild (PackBuilder).
+		if (r.endsWith(".png.mcmeta")) {
+			return null;
+		}
+		if (!"minecraft".equals(ns)) {
+			return "mods";
+		}
+		if (r.startsWith("optifine/sky/") || r.startsWith("mcpatcher/sky/")) {
+			return null;
+		}
+		if (r.startsWith("optifine/") || r.startsWith("mcpatcher/")) {
+			return "optifine";
+		}
+		if (r.startsWith("models/") || r.startsWith("items/") || r.startsWith("blockstates/")
+			|| r.startsWith("equipment/")) {
+			return "models";
+		}
+		if (r.startsWith("lang/") || r.startsWith("texts/")) {
+			return "lang";
+		}
+		if (r.startsWith("font/")) {
+			return "fonts";
+		}
+		if (r.startsWith("shaders/") || r.startsWith("post_effect/")) {
+			return "shaders";
+		}
+		return "other";
+	}
+
+	/** Gruppe innerhalb der Kategorie: Ordner, bei Mods der Namensraum. */
+	private static String fileFolder(String path, String cat) {
+		String rest = path.substring("assets/".length());
+		String ns = rest.substring(0, rest.indexOf('/'));
+		String r = rest.substring(ns.length() + 1);
+		if ("mods".equals(cat)) {
+			return ns;
+		}
+		String[] seg = r.split("/");
+		if (seg.length <= 1) {
+			return "";
+		}
+		if (("models".equals(seg[0]) || "optifine".equals(seg[0]) || "mcpatcher".equals(seg[0])
+			|| "textures".equals(seg[0])) && seg.length > 2) {
+			return seg[0] + "/" + seg[1];
+		}
+		return seg[0];
+	}
+
+	public static StudioItem file(String path, String cat) {
+		return new StudioItem(FILE_ID + path, FILE_GROUP + cat + "/" + fileFolder(path, cat),
+			List.of(new StudioItem.Part(RAW + path, List.of(), true)), null, null);
+	}
+
 	/** Ein Himmel-Eintrag. Der Teil ist nur ein Platzhalter - gesucht wird nach dem Ordner. */
 	public static StudioItem sky(String dim) {
 		return new StudioItem(SKY_ID + dim, SKY,

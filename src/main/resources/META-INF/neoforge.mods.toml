@@ -29,7 +29,7 @@ side = "BOTH"
 [[dependencies.resourcepackstudio]]
 modId = "lumilib"
 type = "required"
-versionRange = "[2.3.0,)"
+versionRange = "[2.4.0-beta.1,)"
 ordering = "NONE"
 side = "CLIENT"
 
