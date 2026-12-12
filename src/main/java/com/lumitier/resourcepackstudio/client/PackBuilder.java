@@ -8,8 +8,6 @@ import com.lumitier.resourcepackstudio.scan.PackScanner;
 import com.lumitier.resourcepackstudio.scan.StudioItem;
 import com.lumitier.resourcepackstudio.scan.StudioItems;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resource.PackRepository;
-import net.minecraft.resource.Pack;
 
 import java.io.IOException;
 import java.io.InputStream;
