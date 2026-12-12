@@ -6,6 +6,11 @@ import com.lumitier.resourcepackstudio.ResourcePackStudio;
 import com.lumitier.resourcepackstudio.scan.EntityModels;
 import com.lumitier.resourcepackstudio.scan.PackScanner;
 import com.lumitier.resourcepackstudio.scan.StudioItem;
+import com.lumitier.resourcepackstudio.scan.StudioItems;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resource.PackRepository;
+import net.minecraft.resource.Pack;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -264,8 +269,11 @@ public final class PackBuilder {
 					put(zip, e.getKey() + ".mcmeta", meta);
 				}
 				written++;
-				String file = e.getKey().substring(StudioItem.ASSETS.length());
-				credits.add(src.item() + " (" + file + ")  <-  " + v.pack().name());
+				String file = e.getKey().startsWith(StudioItem.ASSETS)
+					? e.getKey().substring(StudioItem.ASSETS.length()) : e.getKey();
+				// Lose Dateien haben keinen eigenen Namen - dort reicht der Pfad.
+				credits.add((src.item().startsWith(StudioItems.FILE_ID) ? file : src.item() + " (" + file + ")")
+					+ "  <-  " + v.pack().name());
 			}
 
 			for (Map.Entry<String, Source> e : raw.entrySet()) {
@@ -517,7 +525,13 @@ public final class PackBuilder {
 	}
 
 	static void put(ZipOutputStream zip, String name, byte[] data) throws IOException {
-		zip.putNextEntry(new ZipEntry(name));
+		// Dieselbe Datei kann auf zwei Wegen kommen (Modell eines Items und
+		// das Modell als eigener Eintrag). Die erste gewinnt.
+		try {
+			zip.putNextEntry(new ZipEntry(name));
+		} catch (java.util.zip.ZipException dup) {
+			return;
+		}
 		zip.write(data);
 		zip.closeEntry();
 	}
@@ -544,7 +558,7 @@ public final class PackBuilder {
 	}
 
 	/** Liest eine Datei aus dem Pack. null, wenn es sie nicht gibt. */
-	private static byte[] read(PackScanner.Variant v, String entry) {
+	static byte[] read(PackScanner.Variant v, String entry) {
 		if (StudioIndex.isVanilla(v)) {
 			return readVanilla(entry);
 		}

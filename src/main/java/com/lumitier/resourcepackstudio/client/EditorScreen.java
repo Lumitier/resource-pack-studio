@@ -1,6 +1,7 @@
 package com.lumitier.resourcepackstudio.client;
 
 import com.lumitier.lumilib.client.Draw;
+import com.lumitier.lumilib.client.ScaledScreen;
 import com.lumitier.lumilib.client.Surface;
 import com.lumitier.lumilib.client.Theme;
 import com.lumitier.lumilib.client.Ui;
@@ -60,7 +61,7 @@ import net.minecraft.server.packs.resources.IoSupplier;
  * es wie jedes andere Pack - die Zeichnung ist danach eine Variante, die
  * sich waehlen und ins eigene Pack bauen laesst.
  */
-public final class EditorScreen extends Screen {
+public final class EditorScreen extends ScaledScreen {
 
 	/** Name des Packs, in dem die Zeichnungen landen. */
 	public static final String DRAWINGS = "My Drawings";
@@ -85,26 +86,6 @@ public final class EditorScreen extends Screen {
 			return this == LINE || this == RECT || this == ELLIPSE;
 		}
 	}
-
-	/** Werkzeug-Symbole, 10x10, Pixel fuer Pixel - passt zum Look von Minecraft. */
-	private static final String[][] GLYPHS = {
-		{"........##", ".......#.#", "......#.#.", ".....#.#..", "....#.#...",
-			"...#.#....", "..#.#.....", ".##.......", "###.......", "##........"},
-		{"..........", "....#####.", "...#....##", "..#....#.#", ".#....#..#",
-			"######..#.", "#....#.#..", "#....##...", "######....", ".........."},
-		{"#.........", ".#........", "..#.......", "...#......", "....#.....",
-			".....#....", "......#...", ".......#..", "........#.", ".........#"},
-		{"##########", "#........#", "#........#", "#........#", "#........#",
-			"#........#", "#........#", "#........#", "#........#", "##########"},
-		{"...####...", ".##....##.", ".#......#.", "#........#", "#........#",
-			"#........#", "#........#", ".#......#.", ".##....##.", "...####..."},
-		{"....#.....", "...#.#....", "..#...#...", ".#.....#..", "#.......#.",
-			".#.....###", "..#...####", "...#.#.###", "....#...#.", ".........."},
-		{".......##.", "......####", ".....#####", "......###.", ".....#.#..",
-			"....#.....", "...#......", "..#.......", ".#........", "#........."},
-		{"....##....", "...####...", "....##....", ".#..##..#.", "##########",
-			"##########", ".#..##..#.", "....##....", "...####...", "....##...."},
-	};
 
 	// ------------------------------------------------------------------
 	// Zustand
@@ -177,17 +158,17 @@ public final class EditorScreen extends Screen {
 	// Lage aus dem letzten Bild
 	private int vx, vy, vw, vh; // Zeichenbereich
 	private int px, py, pw, ph; // ganzes Fenster
-	private int toolX, toolY;
-	private int rightX, rightW;
 	private final List<int[]> hits = new ArrayList<>(); // {x, y, w, h, action}
 	private String tooltip;
 	private int tooltipX, tooltipY;
 
-	private static final int TOOL_BTN = 24;
-	private static final int BTN_H = 18;
-	private static final int GAP = 4;
-	private static final int RIGHT_W = 158;
-	private static final int TOOL_W = 32;
+	private static final int SV = 128;
+	/** Farbfeld-Eingabe: 0 keins, 1 R, 2 G, 3 B (HEX hat hexFocus). */
+	private int rgbField;
+	private final StringBuilder rgbText = new StringBuilder();
+	/** Woher das Bild beim Oeffnen kam, und wo es liegt - fuer die Kopfzeile. */
+	private String sourceName = "Minecraft";
+	private String pathLabel = "";
 
 	public EditorScreen(Screen parent, StudioItem item, PackScanner.Variant start, String name) {
 		super(Component.translatable("resourcepackstudio.editor.title"));
@@ -195,6 +176,19 @@ public final class EditorScreen extends Screen {
 		this.item = item;
 		this.title = name;
 
+		if (item.file() && (start == null || StudioIndex.isVanilla(start))) {
+			// Lose Datei ohne Vanilla-Vorlage: mit dem Bild aus dem ersten Pack anfangen,
+			// nicht mit einer leeren Flaeche.
+			start = firstVariant(item);
+		}
+		this.sourceName = start == null || StudioIndex.isVanilla(start) ? "Minecraft" : start.pack().name();
+		if (item.file()) {
+			String p = item.filePath();
+			this.pathLabel = p.contains("/") ? p.substring(0, p.lastIndexOf('/')) : p;
+		} else if (!item.parts().isEmpty()) {
+			String m = item.parts().get(0).modern();
+			this.pathLabel = "assets/minecraft/textures/" + (m.contains("/") ? m.substring(0, m.lastIndexOf('/')) : m);
+		}
 		List<StudioItem.Part> parts = item.parts();
 		boolean isStrip = false;
 		byte[] meta = null;
@@ -231,9 +225,15 @@ public final class EditorScreen extends Screen {
 		this.stripMeta = meta;
 		setPrimary(0xFF000000);
 
-		this.sv = new NativeImage(64, 64, true);
+		this.sv = new NativeImage(SV, SV, true);
 		this.svTexture = new DynamicTexture(() -> "Resource Pack Studio colour field", sv);
 		Minecraft.getInstance().getTextureManager().register(svId, svTexture);
+	}
+
+	private static PackScanner.Variant firstVariant(StudioItem item) {
+		PackScanner.Result r = StudioIndex.result();
+		List<PackScanner.Variant> vs = r == null ? null : r.variants().get(item);
+		return vs == null || vs.isEmpty() ? null : vs.get(0);
 	}
 
 	/** "particle/explosion_3" -> "4" (Partikel), "block/oak_log_top" -> "oak log top". */
@@ -251,6 +251,11 @@ public final class EditorScreen extends Screen {
 	 * HUD, Texturen. Nicht: Sounds und Himmel (ganze Ordner).
 	 */
 	public static boolean editable(StudioItem item) {
+		// Lose Dateien: nur Bilder (z. B. OptiFine-CIT, Texturen anderer Mods).
+		// Modelle, Texte und Shader sind kein Fall fuer einen Pixel-Editor.
+		if (item.file()) {
+			return item.filePath().toLowerCase(java.util.Locale.ROOT).endsWith(".png");
+		}
 		return !item.sound() && !item.sky() && !item.parts().isEmpty();
 	}
 
@@ -311,9 +316,9 @@ public final class EditorScreen extends Screen {
 					return null;
 				}
 			}
-			IoSupplier<InputStream> in = Minecraft.getInstance().getVanillaPackResources().fullResources()
-				.getResource(PackType.CLIENT_RESOURCES,
-					Identifier.withDefaultNamespace("textures/" + item.parts().get(part).modern() + ".png" + suffix));
+			Identifier id = vanillaId(item, part, suffix);
+			IoSupplier<InputStream> in = id == null ? null : Minecraft.getInstance().getVanillaPackResources()
+				.fullResources(PackType.CLIENT_RESOURCES, id);
 			if (in != null) {
 				try (InputStream s = in.get()) {
 					return s.readAllBytes();
@@ -325,12 +330,31 @@ public final class EditorScreen extends Screen {
 		return null;
 	}
 
+	/** Wo das Spiel selbst das Bild hat - bei losen Dateien direkt aus dem Pfad. */
+	private static Identifier vanillaId(StudioItem item, int part, String suffix) {
+		if (item.file()) {
+			// "assets/<namespace>/<pfad>" -> namespace:pfad
+			String p = item.filePath();
+			int slash = p.indexOf('/', 7);
+			if (!p.startsWith("assets/") || slash < 0) {
+				return null;
+			}
+			return Identifier.tryParse(p.substring(7, slash) + ":" + p.substring(slash + 1) + suffix);
+		}
+		return Identifier.withDefaultNamespace("textures/" + item.parts().get(part).modern() + ".png" + suffix);
+	}
+
 	/** Pfad der Zeichnung im Pack "My Drawings" (erster Teil). */
 	public static Path drawingFile(StudioItem item) {
 		return drawingFile(item, 0);
 	}
 
 	private static Path drawingFile(StudioItem item, int part) {
+		if (item.file()) {
+			// Lose Datei: genau derselbe Pfad wie im Quell-Pack, damit die
+			// Mod (OptiFine-Ersatz, andere Mod) sie dort wiederfindet.
+			return drawingsPack().resolve(item.filePath());
+		}
 		return drawingsPack().resolve("assets/minecraft/textures/" + item.parts().get(part).modern() + ".png");
 	}
 
@@ -575,9 +599,9 @@ public final class EditorScreen extends Screen {
 		if (svHue == hue) {
 			return;
 		}
-		for (int y = 0; y < 64; y++) {
-			for (int x = 0; x < 64; x++) {
-				sv.setPixel(x, y, hsvToRgb(hue, x / 63.0F, 1.0F - y / 63.0F));
+		for (int y = 0; y < SV; y++) {
+			for (int x = 0; x < SV; x++) {
+				sv.setPixel(x, y, hsvToRgb(hue, x / (SV - 1.0F), 1.0F - y / (SV - 1.0F)));
 			}
 		}
 		svTexture.upload();
@@ -597,11 +621,69 @@ public final class EditorScreen extends Screen {
 		panY = (vh - img.getHeight() * zoom) / 2.0F;
 	}
 
+	// ------------------------------------------------------------------
+	// Aufbau wie das Studio: Kopfleiste, Werkzeuge links, Zeichenflaeche,
+	// Farben rechts. Im Massstab der LumiLib-Seiten (1,35 bei 1080p).
+	// ------------------------------------------------------------------
+
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-		super.extractRenderState(ctx, mouseX, mouseY, delta);
+	protected float densityFactor() {
+		return 0.675F;
+	}
+
+	@Override
+	protected boolean integerScale() {
+		return false;
+	}
+
+	private static final int TOP_H = 46;
+	private static final int TOOLS_W = 56;
+	private static final int RIGHT_W = 244;
+	private static final int TOOL_SZ = 36;
+	private static final int CTRL = 28;
+	private static final int BTN_H = 28;
+	private static final int GAP = 6;
+	private static final int PAD = 16;
+
+	private int bodyTop;
+	private int toolX, toolY;
+	private int rightX, rightW;
+	/** Farbwaehler: Feld, Farbton, Deckkraft - Zeichnen und Ziehen aus einer Quelle. */
+	private int svX, svY, svW, svH, hueX, hueY, hueW, alX, alY, alW;
+	/** Hinweis am Werkzeug: Text und Taste, nach allem anderen gezeichnet. */
+	private String tipKey;
+
+	private static int stageBg() {
+		return StudioScreen.pc(0xFF0E1014, 0xFFE9ECF1);
+	}
+
+	private void layout() {
+		float pwF = this.width * 0.81F;
+		float phF = pwF * 0.57F;
+		if (phF > this.height * 0.92F) {
+			phF = this.height * 0.92F;
+			pwF = phF / 0.57F;
+		}
+		this.pw = Math.round(pwF);
+		this.ph = Math.round(phF);
+		this.px = (this.width - pw) / 2;
+		this.py = (this.height - ph) / 2;
+		this.bodyTop = py + TOP_H + 1;
+		this.toolX = px + 1;
+		this.toolY = bodyTop + 10;
+		this.rightW = RIGHT_W;
+		this.rightX = px + pw - 1 - rightW;
+		this.vx = px + TOOLS_W + 1;
+		this.vy = bodyTop;
+		this.vw = rightX - 1 - vx;
+		this.vh = py + ph - 1 - vy;
+	}
+
+	@Override
+	protected void renderScaled(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
 		hits.clear();
 		tooltip = null;
+		tipKey = null;
 		if (viewDirty) {
 			syncView();
 		}
@@ -609,117 +691,225 @@ public final class EditorScreen extends Screen {
 			collectColours();
 		}
 		syncSv();
-
-		int pad = 10;
-		this.pw = Math.min(this.width - 16, 760);
-		this.ph = Math.min(this.height - 16, 440);
-		this.px = (this.width - pw) / 2;
-		this.py = (this.height - ph) / 2;
-		Surface.card(ctx, px, py, pw, ph, Theme.PANEL | 0xFF000000);
-
-		// Kopf: Titel links, rechts Rueckgaengig, Wiederholen, Raster, Spiegeln.
-		int headH = 26;
-		Ui.drawCenteredIn(ctx, this.font,
-			Ui.bold(Ui.fitBold(this.font, title, pw / 2)), px + pad, py + 4, headH,
-			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT);
-		int hx = px + pw - pad;
-		hx = headButton(ctx, hx, py + 4 + (headH - BTN_H) / 2, "mirror", mirror, mouseX, mouseY, 10);
-		hx = headButton(ctx, hx, py + 4 + (headH - BTN_H) / 2, "grid", grid, mouseX, mouseY, 11);
-		hx = headButton(ctx, hx, py + 4 + (headH - BTN_H) / 2, "redo", false, mouseX, mouseY, 12);
-		headButton(ctx, hx, py + 4 + (headH - BTN_H) / 2, "undo", false, mouseX, mouseY, 13);
-		int top = py + 4 + headH + 4;
-		Draw.hLine(ctx, px + pad, top - 3, pw - pad * 2, Theme.DIVIDER);
-
-		// Spalten
-		this.toolX = px + pad;
-		this.toolY = top + 2;
-		this.rightW = RIGHT_W;
-		this.rightX = px + pw - pad - rightW;
-		int framesH = frames.size() > 1 ? 26 : 0;
-		int statusH = 14;
-		this.vx = toolX + TOOL_W + 6;
-		this.vy = top + 2;
-		this.vw = rightX - 8 - vx;
-		this.vh = py + ph - pad - vy - framesH - statusH;
+		if (this.minecraft != null && this.minecraft.level != null) {
+			try {
+				ctx.blurBeforeThisStratum();
+			} catch (IllegalStateException ignored) {
+			}
+		}
+		ctx.fill(0, 0, this.width, this.height, Theme.SCRIM);
+		layout();
 		if (!fitted) {
 			fit();
 			fitted = true;
 		}
 
+		renderChrome(ctx);
+		renderTop(ctx, mouseX, mouseY);
 		renderTools(ctx, mouseX, mouseY);
 		renderCanvas(ctx, mouseX, mouseY);
-		if (framesH > 0) {
-			renderFrames(ctx, vx, vy + vh + 4, vw, mouseX, mouseY);
-		}
-		renderStatus(ctx, vx, py + ph - pad - statusH + 3, mouseX, mouseY);
+		renderStageBar(ctx, mouseX, mouseY);
 		renderRight(ctx, mouseX, mouseY);
+		drawTooltip(ctx);
+	}
 
-		if (tooltip != null) {
-			int tw = Ui.widthSmall(this.font, tooltip) + 12;
-			int tx = Math.min(tooltipX + 10, this.width - tw - 4);
-			int ty = tooltipY + 12;
-			Surface.row(ctx, tx, ty, tw, 16, Theme.PANEL | 0xFF000000);
-			Draw.roundedOutline(ctx, tx, ty, tw, 16, 3, Theme.DIVIDER);
-			Ui.drawCenteredIn(ctx, this.font, Ui.small(tooltip), tx + 6, ty, 16,
-				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT);
+	private void renderChrome(GuiGraphicsExtractor ctx) {
+		int r = 10;
+		Surface.shadowPanel(ctx, px, py, pw, ph, Theme.SHADOW_SPREAD, Theme.SHADOW_OFFSET, Theme.SHADOW);
+		StudioScreen.rr(ctx, px, py, pw, ph, r, StudioScreen.cBorder());
+		StudioScreen.rr(ctx, px + 1, py + 1, pw - 2, ph - 2, r - 1, stageBg());
+		// Kopfleiste
+		StudioScreen.rr(ctx, px + 1, py + 1, pw - 2, TOP_H, r - 1, StudioScreen.cBar());
+		StudioScreen.rr(ctx, px + 1, py + TOP_H - r, pw - 2, r, 0, StudioScreen.cBar());
+		// Werkzeuge links, Farben rechts - unten mit den runden Ecken des Fensters
+		int bh = py + ph - 1 - bodyTop;
+		StudioScreen.rr(ctx, px + 1, bodyTop, TOOLS_W, bh, r - 1, StudioScreen.cBar());
+		StudioScreen.rr(ctx, px + 1, bodyTop, TOOLS_W, bh - r, 0, StudioScreen.cBar());
+		StudioScreen.rr(ctx, px + 1 + TOOLS_W - r, bodyTop, r, bh, 0, StudioScreen.cBar());
+		StudioScreen.rr(ctx, rightX, bodyTop, rightW, bh, r - 1, StudioScreen.cBar());
+		StudioScreen.rr(ctx, rightX, bodyTop, rightW, bh - r, 0, StudioScreen.cBar());
+		StudioScreen.rr(ctx, rightX, bodyTop, r, bh, 0, StudioScreen.cBar());
+		// Punkte im Hintergrund der Zeichenflaeche
+		int dot = StudioScreen.pc(0xFF1B1F26, 0xFFD5DAE1);
+		for (int y = vy + 11; y < vy + vh - 4; y += 22) {
+			for (int x = vx + 11; x < vx + vw - 4; x += 22) {
+				ctx.fill(x, y, x + 1, y + 1, dot);
+			}
+		}
+		ctx.fill(px + 1, py + TOP_H, px + pw - 1, py + TOP_H + 1, StudioScreen.cLine());
+		ctx.fill(px + TOOLS_W, bodyTop, px + TOOLS_W + 1, py + ph - 1, StudioScreen.cLine());
+		ctx.fill(rightX - 1, bodyTop, rightX, py + ph - 1, StudioScreen.cLine());
+	}
+
+	/** Knopf nur mit Symbol. state: 0 normal, 1 an (Akzent), 2 aus (gesperrt). */
+	private void iconButton(GuiGraphicsExtractor ctx, String icon, int x, int y, int s, int state, boolean bg, String tip,
+	                        int mx, int my, int action) {
+		boolean hov = state != 2 && Draw.inside(mx, my, x, y, s, s);
+		if (state == 1) {
+			StudioScreen.rr(ctx, x, y, s, s, 7, (StudioScreen.cAccent() & 0xFFFFFF) | (Theme.isDark() ? 0x40000000 : 0x26000000));
+		} else if (hov || bg) {
+			StudioScreen.rr(ctx, x, y, s, s, 7, hov ? StudioScreen.pc(0xFF262B34, 0xFFE6E9EE) : StudioScreen.cField());
+		}
+		int fg = state == 1 ? StudioScreen.pc(0xFF9DB0FF, StudioScreen.cAccent())
+			: state == 2 ? StudioScreen.cFaint() : hov ? StudioScreen.cText() : StudioScreen.cMuted();
+		int is = Math.round(s * 0.55F);
+		StudioScreen.ic(ctx, icon, x + (s - is) / 2.0F, y + (s - is) / 2.0F, is, fg);
+		if (state != 2) {
+			hits.add(new int[] {x, y, s, s, action});
+		}
+		if (hov && tip != null) {
+			tip(tip, x + s / 2, y + s + 6);
 		}
 	}
 
-	private int headButton(GuiGraphicsExtractor ctx, int right, int y, String key, boolean on, int mx, int my, int action) {
-		String label = Component.translatable("resourcepackstudio.editor." + key).getString();
-		int w = Ui.width(this.font, label) + 16;
-		int x = right - w;
-		boolean off = (action == 12 && redo.isEmpty()) || (action == 13 && undo.isEmpty());
-		button(ctx, x, y, w, BTN_H, label, on, off, mx, my);
-		hits.add(new int[] {x, y, w, BTN_H, action});
-		return x - GAP;
+	private void renderTop(GuiGraphicsExtractor ctx, int mx, int my) {
+		int mid = py + TOP_H / 2;
+		int x = px + 10;
+		iconButton(ctx, "chev_left", x, mid - 13, 26, 0, true, null, mx, my, 30);
+		x += 26 + 12;
+
+		// Name, darunter der Pfad, daneben die Groesse
+		NativeImage img = cur();
+		String size = img.getWidth() + " × " + img.getHeight();
+		int chipW = Ui.widthSmall(this.font, size) + 14;
+		int nameW = Math.min(Ui.widthBold(this.font, title), 260);
+		int nameTop = mid - (Ui.BODY_H + 5 + Ui.SMALL_H) / 2;
+		Ui.drawTop(ctx, this.font, Ui.bold(Ui.fitBold(this.font, title, nameW)), x, nameTop,
+			Ui.TOP_BODY, StudioScreen.cText());
+		Ui.drawTop(ctx, this.font, Ui.small(Ui.fitSmall(this.font, pathLabel, 300)), x,
+			nameTop + Ui.BODY_H + 5, Ui.TOP_SMALL, StudioScreen.cMuted());
+		int cx = x + nameW + 10;
+		int chipH = Ui.SMALL_H + 8;
+		int chipY = nameTop + (Ui.BODY_H - chipH) / 2;
+		StudioScreen.rr(ctx, cx, chipY, chipW, chipH, 5, StudioScreen.cFieldLine());
+		StudioScreen.rr(ctx, cx + 1, chipY + 1, chipW - 2, chipH - 2, 4, StudioScreen.cField());
+		Ui.drawCenteredLine(ctx, this.font, Ui.small(size), cx + 7, chipY + chipH / 2, Ui.SMALL_H, Ui.SMALL_D,
+			Ui.TOP_SMALL, StudioScreen.cBody());
+
+		// Mitte: Rueckgaengig/Wiederholen | Raster/Spiegeln | Zoom
+		String zt = Math.round(zoom * 100) + " %";
+		int zoomW = CTRL * 2 + 52;
+		int total = CTRL * 2 + 4 + 17 + CTRL * 2 + 4 + 17 + zoomW + 6 + CTRL;
+		int gx = Math.max(cx + chipW + 20, px + (pw - total) / 2);
+		int y = mid - CTRL / 2;
+		iconButton(ctx, "undo2", gx, y, CTRL, undo.isEmpty() ? 2 : 0, false, key("undo") + "  (" + key("ctrl") + "+Z)", mx, my, 13);
+		gx += CTRL + 4;
+		iconButton(ctx, "redo2", gx, y, CTRL, redo.isEmpty() ? 2 : 0, false, key("redo") + "  (" + key("ctrl") + "+Y)", mx, my, 12);
+		gx += CTRL + 8;
+		ctx.fill(gx, mid - 10, gx + 1, mid + 10, StudioScreen.cLine());
+		gx += 9;
+		iconButton(ctx, "grid3", gx, y, CTRL, grid ? 1 : 0, false, key("grid") + "  (#)", mx, my, 11);
+		gx += CTRL + 4;
+		iconButton(ctx, "mirror", gx, y, CTRL, mirror ? 1 : 0, false, key("mirror"), mx, my, 10);
+		gx += CTRL + 8;
+		ctx.fill(gx, mid - 10, gx + 1, mid + 10, StudioScreen.cLine());
+		gx += 9;
+		StudioScreen.rr(ctx, gx, y, zoomW, CTRL, 7, StudioScreen.cFieldLine());
+		StudioScreen.rr(ctx, gx + 1, y + 1, zoomW - 2, CTRL - 2, 6, StudioScreen.cField());
+		iconButton(ctx, "minus", gx, y, CTRL, 0, false, null, mx, my, 40);
+		int zw = Ui.widthSmall(this.font, zt);
+		Ui.drawCenteredLine(ctx, this.font, Ui.small(zt), gx + CTRL + (52 - zw) / 2, mid, Ui.SMALL_H, Ui.SMALL_D,
+			Ui.TOP_SMALL, StudioScreen.cText());
+		iconButton(ctx, "plus", gx + CTRL + 52, y, CTRL, 0, false, null, mx, my, 41);
+		gx += zoomW + 6;
+		iconButton(ctx, "fit", gx, y, CTRL, 0, true, key("fit") + "  (0)", mx, my, 42);
+
+		// Rechts: Abbrechen, Speichern
+		int right = px + pw - 12;
+		String save = Component.translatable("resourcepackstudio.editor.save").getString();
+		int sw = Ui.widthBold(this.font, save) + 40;
+		right -= sw;
+		boolean hs = Draw.inside(mx, my, right, mid - 14, sw, 28);
+		StudioScreen.rr(ctx, right, mid - 14, sw, 28, 7, hs ? StudioScreen.hoverOf(StudioScreen.cAccent()) : StudioScreen.cAccent());
+		StudioScreen.ic(ctx, "check", right + 12, mid - 6, 12, 0xFFFFFFFF);
+		Ui.drawCenteredLine(ctx, this.font, Ui.bold(save), right + 29, mid, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, 0xFFFFFFFF);
+		hits.add(new int[] {right, mid - 14, sw, 28, 31});
+		String cancel = Component.translatable("resourcepackstudio.create.cancel").getString();
+		int cw = Ui.width(this.font, cancel) + 28;
+		right -= 8 + cw;
+		ghost(ctx, right, mid - 14, cw, 28, null, cancel, mx, my, 30);
 	}
+
+	/** Knopf mit Rahmen, optional mit Symbol. */
+	private void ghost(GuiGraphicsExtractor ctx, int x, int y, int w, int h, String icon, String label, int mx, int my, int action) {
+		boolean hov = Draw.inside(mx, my, x, y, w, h);
+		StudioScreen.rr(ctx, x, y, w, h, 7, StudioScreen.cFieldLine());
+		StudioScreen.rr(ctx, x + 1, y + 1, w - 2, h - 2, 6, hov ? StudioScreen.pc(0xFF262B34, 0xFFE6E9EE) : StudioScreen.cField());
+		int lw = Ui.width(this.font, label);
+		int cwid = lw + (icon == null ? 0 : 20);
+		int tx = x + (w - cwid) / 2;
+		if (icon != null) {
+			StudioScreen.ic(ctx, icon, tx, y + (h - 13) / 2.0F, 13, StudioScreen.cMuted());
+			tx += 20;
+		}
+		Ui.drawCenteredLine(ctx, this.font, Ui.text(label), tx, y + h / 2, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY,
+			StudioScreen.cText());
+		hits.add(new int[] {x, y, w, h, action});
+	}
+
+	private static String key(String k) {
+		return Component.translatable("resourcepackstudio.editor." + k).getString();
+	}
+
+	private static final String[] TOOL_ICONS = {"pencil", "eraser", "line", "rect", "ellipse", "fill", "pipette", "move"};
 
 	private void renderTools(GuiGraphicsExtractor ctx, int mx, int my) {
 		Tool[] tools = Tool.values();
-		int x = toolX + (TOOL_W - TOOL_BTN) / 2;
+		int x = toolX + (TOOLS_W - TOOL_SZ) / 2;
 		int y = toolY;
 		for (int i = 0; i < tools.length; i++) {
 			boolean on = tool == tools[i];
-			boolean hov = Draw.inside(mx, my, x, y, TOOL_BTN, TOOL_BTN);
-			Surface.row(ctx, x, y, TOOL_BTN, TOOL_BTN, on ? Theme.TOGGLE_ON : hov ? Theme.FIELD_HOVER : Theme.FIELD);
-			glyph(ctx, GLYPHS[i], x + 2, y + 2, 2, on ? 0xFFFFFFFF : Theme.TEXT);
-			if (hov) {
-				tip(Component.translatable("resourcepackstudio.editor.tool." + tools[i].name().toLowerCase(Locale.ROOT)).getString()
-					+ "  (" + tools[i].keyName + ")", mx, my);
+			boolean hov = Draw.inside(mx, my, x, y, TOOL_SZ, TOOL_SZ);
+			if (on) {
+				StudioScreen.rr(ctx, x, y, TOOL_SZ, TOOL_SZ, 9, StudioScreen.cAccent());
+			} else if (hov) {
+				StudioScreen.rr(ctx, x, y, TOOL_SZ, TOOL_SZ, 9, StudioScreen.cHover());
 			}
-			hits.add(new int[] {x, y, TOOL_BTN, TOOL_BTN, 100 + i});
-			y += TOOL_BTN + 3;
+			StudioScreen.ic(ctx, TOOL_ICONS[i], x + 9, y + 9, 18, on ? 0xFFFFFFFF : hov ? StudioScreen.cText() : StudioScreen.cMuted());
+			if (hov) {
+				tip(Component.translatable("resourcepackstudio.editor.tool." + tools[i].name().toLowerCase(Locale.ROOT)).getString(),
+					x + TOOL_SZ + 8, y + TOOL_SZ / 2);
+				tipKey = tools[i].keyName;
+			}
+			hits.add(new int[] {x, y, TOOL_SZ, TOOL_SZ, 100 + i});
+			y += TOOL_SZ + 4;
 		}
 		y += 6;
-		Draw.hLine(ctx, toolX + 4, y - 4, TOOL_W - 8, Theme.DIVIDER);
-		// Pinselgroesse: Zahl, darueber/darunter + und -.
-		int bx = toolX + (TOOL_W - TOOL_BTN) / 2;
-		smallButton(ctx, bx, y, TOOL_BTN, 14, "+", mx, my, 20);
-		y += 16;
-		String size = brush + "px";
-		int sw = Ui.widthSmall(this.font, size);
-		Ui.drawCenteredIn(ctx, this.font, Ui.small(size), toolX + (TOOL_W - sw) / 2, y, 14,
-			Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_MUTED);
-		if (Draw.inside(mx, my, toolX, y, TOOL_W, 14)) {
-			tip(Component.translatable("resourcepackstudio.editor.brush").getString() + "  ([ ])", mx, my);
+		ctx.fill(toolX + 13, y, toolX + TOOLS_W - 13, y + 1, StudioScreen.cLine());
+		y += 11;
+		// Pinselgroesse: Vorschau-Punkt, darunter die Zahl; Klick oben groesser, unten kleiner.
+		int bx = x;
+		iconButton(ctx, "plus", bx + 6, y, 24, 0, false, null, mx, my, 20);
+		y += 26;
+		StudioScreen.rr(ctx, bx, y, TOOL_SZ, TOOL_SZ, 9, StudioScreen.cField());
+		int d = Math.max(2, Math.min(20, 2 + brush * 2));
+		Draw.roundedRect(ctx, bx + (TOOL_SZ - d) / 2, y + (TOOL_SZ - d) / 2, d, d, Math.min(2, d / 3), StudioScreen.cText());
+		if (Draw.inside(mx, my, bx, y, TOOL_SZ, TOOL_SZ)) {
+			tip(key("brush"), bx + TOOL_SZ + 8, y + TOOL_SZ / 2);
+			tipKey = "[ ]";
 		}
-		y += 16;
-		smallButton(ctx, bx, y, TOOL_BTN, 14, "-", mx, my, 21);
-		y += 20;
+		y += TOOL_SZ + 3;
+		String size = brush + " px";
+		int sw = Ui.widthSmall(this.font, size);
+		Ui.drawTop(ctx, this.font, Ui.small(size), toolX + (TOOLS_W - sw) / 2, y, Ui.TOP_SMALL, StudioScreen.cMuted());
+		y += Ui.SMALL_H + 6;
+		iconButton(ctx, "minus", bx + 6, y, 24, 0, false, null, mx, my, 21);
+		y += 32;
 		if (tool == Tool.RECT || tool == Tool.ELLIPSE) {
-			boolean hov = Draw.inside(mx, my, bx, y, TOOL_BTN, TOOL_BTN);
-			Surface.row(ctx, bx, y, TOOL_BTN, TOOL_BTN, filledShapes ? Theme.TOGGLE_ON : hov ? Theme.FIELD_HOVER : Theme.FIELD);
-			int c = filledShapes ? 0xFFFFFFFF : Theme.TEXT;
-			if (tool == Tool.RECT) {
-				ctx.fill(bx + 6, y + 6, bx + 18, y + 18, c);
-			} else {
-				Draw.dot(ctx, bx + 12, y + 12, 6, c);
+			ctx.fill(toolX + 13, y - 4, toolX + TOOLS_W - 13, y - 3, StudioScreen.cLine());
+			y += 6;
+			boolean hov = Draw.inside(mx, my, bx, y, TOOL_SZ, TOOL_SZ);
+			if (filledShapes) {
+				StudioScreen.rr(ctx, bx, y, TOOL_SZ, TOOL_SZ, 9, (StudioScreen.cAccent() & 0xFFFFFF) | (Theme.isDark() ? 0x40000000 : 0x26000000));
+			} else if (hov) {
+				StudioScreen.rr(ctx, bx, y, TOOL_SZ, TOOL_SZ, 9, StudioScreen.cHover());
 			}
+			StudioScreen.ic(ctx, filledShapes ? "rect_fill" : (tool == Tool.RECT ? "rect" : "ellipse"), bx + 10, y + 10, 16,
+				filledShapes ? StudioScreen.pc(0xFF9DB0FF, StudioScreen.cAccent()) : StudioScreen.cMuted());
 			if (hov) {
-				tip(Component.translatable("resourcepackstudio.editor.filled").getString(), mx, my);
+				tip(key("filled"), bx + TOOL_SZ + 8, y + TOOL_SZ / 2);
 			}
-			hits.add(new int[] {bx, y, TOOL_BTN, TOOL_BTN, 22});
+			hits.add(new int[] {bx, y, TOOL_SZ, TOOL_SZ, 22});
 		}
 	}
 
@@ -727,30 +917,32 @@ public final class EditorScreen extends Screen {
 		NativeImage img = cur();
 		int iw = img.getWidth();
 		int ih = img.getHeight();
-		Surface.row(ctx, vx, vy, vw, vh, 0xFF101114);
-		ctx.enableScissor(vx, vy, vx + vw, vy + vh);
 		int ox = vx + Math.round(panX);
 		int oy = vy + Math.round(panY);
 		int dw = Math.round(iw * zoom);
 		int dh = Math.round(ih * zoom);
+		ctx.enableScissor(vx, vy, vx + vw, vy + vh);
+		// Rand und Schatten des Bilds
+		ctx.fill(ox - 1, oy - 1, ox + dw + 1, oy + dh + 1, StudioScreen.pc(0xFF2A2F38, 0xFFC8CDD5));
 		// Karomuster fuer Durchsichtiges.
 		int cell = 8;
 		int x0 = Math.max(ox, vx);
 		int y0 = Math.max(oy, vy);
 		int x1 = Math.min(ox + dw, vx + vw);
 		int y1 = Math.min(oy + dh, vy + vh);
+		int ca = StudioScreen.pc(0xFF2A2D33, 0xFFF3F4F6);
+		int cb = StudioScreen.pc(0xFF33373E, 0xFFE1E4E9);
 		for (int cy = y0 - ((y0 - oy) % cell); cy < y1; cy += cell) {
 			for (int cx = x0 - ((x0 - ox) % cell); cx < x1; cx += cell) {
 				boolean light = (((cx - ox) / cell) + ((cy - oy) / cell)) % 2 == 0;
-				ctx.fill(Math.max(cx, x0), Math.max(cy, y0), Math.min(cx + cell, x1), Math.min(cy + cell, y1),
-					light ? 0xFF3A3D44 : 0xFF2C2F35);
+				ctx.fill(Math.max(cx, x0), Math.max(cy, y0), Math.min(cx + cell, x1), Math.min(cy + cell, y1), light ? ca : cb);
 			}
 		}
 		ctx.blit(RenderPipelines.GUI_TEXTURED, viewId, ox, oy, 0.0F, 0.0F, dw, dh, iw, ih, iw, ih);
 
 		// Raster ab 6-fachem Zoom.
 		if (grid && zoom >= 6) {
-			int line = 0x30FFFFFF;
+			int line = Theme.isDark() ? 0x26FFFFFF : 0x22000000;
 			for (int x = 0; x <= iw; x++) {
 				int sx = ox + Math.round(x * zoom);
 				if (sx >= vx && sx < vx + vw) {
@@ -766,11 +958,10 @@ public final class EditorScreen extends Screen {
 		}
 		if (mirror) {
 			int mxl = ox + Math.round(iw * zoom / 2.0F);
-			ctx.fill(mxl, Math.max(oy, vy), mxl + 1, Math.min(oy + dh, vy + vh), 0xA0F0B040);
+			ctx.fill(mxl, Math.max(oy, vy), mxl + 1, Math.min(oy + dh, vy + vh), 0xC0F0B040);
 		}
-		Draw.roundedOutline(ctx, ox - 1, oy - 1, dw + 2, dh + 2, 0, 0x60FFFFFF);
 
-		// Pinsel unter der Maus.
+		// Pinsel unter der Maus: weiss mit dunklem Rand, auf jedem Grund sichtbar.
 		int[] p = pixelAt(mx, my);
 		if (p != null && !panning && !spaceDown) {
 			int n = (tool == Tool.PEN || tool == Tool.ERASER) ? brush : 1;
@@ -778,215 +969,344 @@ public final class EditorScreen extends Screen {
 			int hx = ox + Math.round((p[0] - off) * zoom);
 			int hy = oy + Math.round((p[1] - off) * zoom);
 			int hs = Math.max(1, Math.round(n * zoom));
-			Draw.roundedOutline(ctx, hx, hy, hs, hs, 0, 0xE0FFFFFF);
+			Draw.roundedOutline(ctx, hx - 1, hy - 1, hs + 2, hs + 2, 0, 0x99000000);
+			Draw.roundedOutline(ctx, hx, hy, hs, hs, 0, 0xFFFFFFFF);
 		}
 		ctx.disableScissor();
-		Draw.roundedOutline(ctx, vx, vy, vw, vh, 3, Theme.DIVIDER);
 	}
 
-	private void renderFrames(GuiGraphicsExtractor ctx, int x, int y, int w, int mx, int my) {
-		String label = Component.translatable(item.particle() || strip
-			? "resourcepackstudio.editor.frames" : "resourcepackstudio.editor.parts").getString();
-		Ui.drawCenteredIn(ctx, this.font, Ui.small(label), x, y, BTN_H,
-			Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_MUTED);
-		int bx = x + Ui.widthSmall(this.font, label) + 8;
-		for (int i = 0; i < frames.size(); i++) {
-			String n = frameNames.get(i);
-			int bw = Math.max(BTN_H + 2, Ui.width(this.font, n) + 12);
-			if (bx + bw > x + w) {
-				break;
-			}
-			button(ctx, bx, y, bw, BTN_H, n, i == frame, false, mx, my);
-			hits.add(new int[] {bx, y, bw, BTN_H, 300 + i});
-			bx += bw + 3;
-		}
-	}
-
-	private void renderStatus(GuiGraphicsExtractor ctx, int x, int y, int mx, int my) {
-		NativeImage img = cur();
-		StringBuilder sb = new StringBuilder();
+	/** Unten ueber der Zeichenflaeche: Position und Farbe links, Bilder/Teile Mitte, Quelle rechts. */
+	private void renderStageBar(GuiGraphicsExtractor ctx, int mx, int my) {
+		int h = 26;
+		int y = vy + vh - 12 - h;
 		int[] p = pixelAt(mx, my);
-		if (p != null) {
-			sb.append(p[0]).append(", ").append(p[1]).append("    ");
+		// Links
+		String warn = message.isEmpty() ? null : message;
+		int lx = vx + 12;
+		if (warn != null) {
+			pill(ctx, lx, y, Ui.widthSmall(this.font, warn) + 20, h);
+			Ui.drawCenteredLine(ctx, this.font, Ui.small(warn), lx + 10, y + h / 2, Ui.SMALL_H, Ui.SMALL_D,
+				Ui.TOP_SMALL, messageWarn ? Theme.WARN : StudioScreen.cBody());
+		} else if (p != null) {
+			int c = cur().getPixel(p[0], p[1]);
+			String xs = Integer.toString(p[0]);
+			String ys = Integer.toString(p[1]);
+			String hs = (c >>> 24) == 0 ? "-" : "#" + hex(c).substring(0, 6);
+			int w = 20 + 10 + Ui.widthSmall(this.font, xs) + 14 + 10 + Ui.widthSmall(this.font, ys) + 14
+				+ 16 + Ui.widthSmall(this.font, hs);
+			pill(ctx, lx, y, w, h);
+			int tx = lx + 10;
+			tx = label(ctx, "x", tx, y + h / 2, StudioScreen.cFaint()) + 4;
+			tx = label(ctx, xs, tx, y + h / 2, StudioScreen.cText()) + 12;
+			tx = label(ctx, "y", tx, y + h / 2, StudioScreen.cFaint()) + 4;
+			tx = label(ctx, ys, tx, y + h / 2, StudioScreen.cText()) + 12;
+			swatch(ctx, tx, y + h / 2 - 5, 10, c);
+			label(ctx, hs, tx + 16, y + h / 2, StudioScreen.cText());
 		}
-		sb.append(img.getWidth()).append(" x ").append(img.getHeight()).append("    ");
-		sb.append(Math.round(zoom * 100)).append(" %");
-		if (!message.isEmpty()) {
-			sb.append("    ").append(message);
+		// Rechts: woher das Bild stammt
+		String src = Component.translatable("resourcepackstudio.editor.source", sourceName).getString();
+		int sw = Ui.widthSmall(this.font, src) + 20;
+		pill(ctx, vx + vw - 12 - sw, y, sw, h);
+		label(ctx, src, vx + vw - 12 - sw + 10, y + h / 2, StudioScreen.cMuted());
+
+		// Mitte: Bilder einer Animation oder Teile eines Eintrags
+		if (frames.size() > 1) {
+			String lab = Component.translatable(item.particle() || strip
+				? "resourcepackstudio.editor.frames" : "resourcepackstudio.editor.parts").getString();
+			int lw = Ui.widthSmall(this.font, lab);
+			int[] bw = new int[frames.size()];
+			int total = 10 + lw + 8;
+			for (int i = 0; i < frames.size(); i++) {
+				bw[i] = Math.max(22, Ui.widthSmall(this.font, frameNames.get(i)) + 14);
+				total += bw[i] + 3;
+			}
+			total += 7;
+			int maxW = vw - 2 * 200;
+			int fx = vx + (vw - Math.min(total, Math.max(120, maxW))) / 2;
+			pill(ctx, fx, y, Math.min(total, Math.max(120, maxW)), h);
+			label(ctx, lab, fx + 10, y + h / 2, StudioScreen.cMuted());
+			int bx = fx + 10 + lw + 8;
+			for (int i = 0; i < frames.size(); i++) {
+				if (bx + bw[i] > fx + Math.min(total, Math.max(120, maxW)) - 4) {
+					break;
+				}
+				boolean on = i == frame;
+				boolean hov = Draw.inside(mx, my, bx, y + 3, bw[i], h - 6);
+				if (on || hov) {
+					Draw.roundedRect(ctx, bx, y + 3, bw[i], h - 6, 5, on ? StudioScreen.cAccent() : StudioScreen.cHover());
+				}
+				String n = frameNames.get(i);
+				int nw = Ui.widthSmall(this.font, n);
+				Ui.drawCenteredLine(ctx, this.font, Ui.small(n), bx + (bw[i] - nw) / 2, y + h / 2, Ui.SMALL_H,
+					Ui.SMALL_D, Ui.TOP_SMALL, on ? 0xFFFFFFFF : StudioScreen.cBody());
+				hits.add(new int[] {bx, y + 3, bw[i], h - 6, 300 + i});
+				bx += bw[i] + 3;
+			}
 		}
-		Ui.drawTop(ctx, this.font, Ui.small(Ui.fitSmall(this.font, sb.toString(), vw)),
-			x, y, Ui.TOP_SMALL, messageWarn ? Theme.WARN : Theme.TEXT_FAINT);
+	}
+
+	/** Kleine Leiste ueber der Zeichenflaeche. Normale Flaechen - die liegen sicher ueber dem Bild. */
+	private void pill(GuiGraphicsExtractor ctx, int x, int y, int w, int h) {
+		Draw.roundedRect(ctx, x, y, w, h, 8, StudioScreen.pc(0xFF242931, 0xFFDCE0E6));
+		Draw.roundedRect(ctx, x + 1, y + 1, w - 2, h - 2, 7, StudioScreen.pc(0xF2161A20, 0xF2FFFFFF));
+	}
+
+	private int label(GuiGraphicsExtractor ctx, String s, int x, int midY, int argb) {
+		Ui.drawCenteredLine(ctx, this.font, Ui.small(s), x, midY, Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, argb);
+		return x + Ui.widthSmall(this.font, s);
 	}
 
 	private void renderRight(GuiGraphicsExtractor ctx, int mx, int my) {
-		int x = rightX;
-		int w = rightW;
-		int y = vy;
+		int x = rightX + PAD;
+		int w = rightW - PAD * 2;
+		int y = bodyTop + PAD;
 
-		// Farbfeld (Saettigung waagrecht, Helligkeit senkrecht) und rechts der Farbton.
-		int fieldW = w - 22;
-		int fieldH = 84;
-		ctx.blit(RenderPipelines.GUI_TEXTURED, svId, x, y, 0.0F, 0.0F, fieldW, fieldH, 64, 64, 64, 64);
-		Draw.roundedOutline(ctx, x - 1, y - 1, fieldW + 2, fieldH + 2, 1, Theme.DIVIDER);
-		int sxp = x + Math.round(sat * (fieldW - 1));
-		int syp = y + Math.round((1.0F - val) * (fieldH - 1));
-		Draw.roundedOutline(ctx, sxp - 3, syp - 3, 7, 7, 3, 0xFFFFFFFF);
-		Draw.roundedOutline(ctx, sxp - 2, syp - 2, 5, 5, 2, 0xFF000000);
-		hits.add(new int[] {x, y, fieldW, fieldH, 400});
+		// Farbe
+		y = heading(ctx, x, y, w, Component.translatable("resourcepackstudio.editor.colour").getString(),
+			key("alpha") + " " + Math.round((primary >>> 24) / 2.55F) + " %");
+		this.svX = x;
+		this.svY = y;
+		this.svW = w;
+		this.svH = 128;
+		ctx.blit(RenderPipelines.GUI_TEXTURED, svId, svX, svY, 0.0F, 0.0F, svW, svH, SV, SV, SV, SV);
+		Draw.roundedOutline(ctx, svX, svY, svW, svH, 0, StudioScreen.pc(0x33FFFFFF, 0x22000000));
+		hits.add(new int[] {svX, svY, svW, svH, 400});
+		int kx = svX + Math.round(sat * (svW - 1));
+		int ky = svY + Math.round((1.0F - val) * (svH - 1));
+		knob(ctx, kx, ky, 7, primary | 0xFF000000);
+		y += svH + 12;
 
-		int hx = x + fieldW + 6;
-		for (int i = 0; i < fieldH; i++) {
-			ctx.fill(hx, y + i, hx + 16, y + i + 1, hsvToRgb(i / (float) fieldH, 1.0F, 1.0F));
+		// Farbton
+		this.hueX = x;
+		this.hueY = y;
+		this.hueW = w;
+		for (int i = 0; i < w; i++) {
+			int c = hsvToRgb(i / (float) w, 1.0F, 1.0F);
+			int inset = i == 0 || i == w - 1 ? 2 : i == 1 || i == w - 2 ? 1 : 0;
+			ctx.fill(x + i, y + inset, x + i + 1, y + 10 - inset, c);
 		}
-		int hy = y + Math.round(hue * (fieldH - 1));
-		Draw.roundedOutline(ctx, hx - 2, hy - 2, 20, 5, 1, 0xFFFFFFFF);
-		hits.add(new int[] {hx, y, 16, fieldH, 401});
-		y += fieldH + 6;
+		knob(ctx, x + Math.round(hue * (w - 1)), y + 5, 7, hsvToRgb(hue, 1.0F, 1.0F));
+		hits.add(new int[] {x, y - 4, w, 18, 401});
+		y += 10 + 12;
 
 		// Deckkraft
-		int aw = w;
-		for (int cx = 0; cx < aw; cx += 6) {
-			ctx.fill(x + cx, y, Math.min(x + cx + 6, x + aw), y + 5, (cx / 6) % 2 == 0 ? 0xFF3A3D44 : 0xFF2C2F35);
-			ctx.fill(x + cx, y + 5, Math.min(x + cx + 6, x + aw), y + 10, (cx / 6) % 2 == 1 ? 0xFF3A3D44 : 0xFF2C2F35);
+		this.alX = x;
+		this.alY = y;
+		this.alW = w;
+		for (int cx = 0; cx < w; cx += 5) {
+			for (int row = 0; row < 2; row++) {
+				ctx.fill(x + cx, y + row * 5, Math.min(x + cx + 5, x + w), y + row * 5 + 5,
+					((cx / 5) + row) % 2 == 0 ? StudioScreen.pc(0xFF4A4E56, 0xFFFFFFFF) : StudioScreen.pc(0xFF2A2D33, 0xFFD5D9DF));
+			}
 		}
-		for (int i = 0; i < aw; i++) {
-			int a = Math.round(i * 255.0F / (aw - 1));
+		for (int i = 0; i < w; i++) {
+			int a = Math.round(i * 255.0F / (w - 1));
 			ctx.fill(x + i, y, x + i + 1, y + 10, (a << 24) | (primary & 0xFFFFFF));
 		}
-		int ax = x + Math.round((primary >>> 24) / 255.0F * (aw - 1));
-		Draw.roundedOutline(ctx, ax - 2, y - 2, 5, 14, 1, 0xFFFFFFFF);
-		hits.add(new int[] {x, y, aw, 10, 402});
-		if (Draw.inside(mx, my, x, y, aw, 10)) {
-			tip(Component.translatable("resourcepackstudio.editor.alpha").getString() + "  " + Math.round((primary >>> 24) / 2.55F) + " %", mx, my);
-		}
-		y += 16;
+		knob(ctx, x + Math.round((primary >>> 24) / 255.0F * (w - 1)), y + 5, 7, primary | 0xFF000000);
+		hits.add(new int[] {x, y - 4, w, 18, 402});
+		y += 10 + 14;
 
-		// Haupt- und Zweitfarbe, daneben Hex.
-		// Zweitfarbe hinten rechts unten, Hauptfarbe vorne - wie in Malprogrammen.
-		swatch(ctx, x + 6, y + 6, 22, secondary);
-		swatch(ctx, x, y, 22, primary);
-		hits.add(new int[] {x, y, 28, 28, 403});
-		if (Draw.inside(mx, my, x, y, 28, 28)) {
-			tip(Component.translatable("resourcepackstudio.editor.swap").getString() + "  (X)", mx, my);
+		// Vorher/Nachher (Zweit- und Hauptfarbe), HEX, R, G, B
+		int fh = 30;
+		int sw = 40;
+		swatch(ctx, x, y, sw, fh / 2, secondary);
+		swatch(ctx, x, y + fh / 2, sw, fh - fh / 2, primary);
+		Draw.roundedOutline(ctx, x, y, sw, fh, 0, StudioScreen.cFieldLine());
+		hits.add(new int[] {x, y, sw, fh, 403});
+		if (Draw.inside(mx, my, x, y, sw, fh)) {
+			tip(key("swap") + "  (X)", x + sw / 2, y + fh + 6);
 		}
-		int fx = x + 36;
-		int fw = w - 36;
-		int fh = 18;
-		boolean hov = Draw.inside(mx, my, fx, y + 5, fw, fh);
-		Surface.row(ctx, fx, y + 5, fw, fh, hexFocus ? Theme.FIELD_FOCUS : hov ? Theme.FIELD_HOVER : Theme.FIELD);
-		String shown = "#" + hexText + (hexFocus && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
-		Ui.drawCenteredIn(ctx, this.font, Ui.text(shown), fx + 6, y + 5, fh,
-			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, hexFocus ? Theme.TEXT : Theme.TEXT_MUTED);
-		hits.add(new int[] {fx, y + 5, fw, fh, 404});
-		y += 34;
+		int fx = x + sw + 6;
+		int fwAll = w - sw - 6;
+		int unit = (fwAll - 3 * 5) * 10 / 47;
+		int hexW = fwAll - 3 * 5 - unit * 3;
+		String[] labels = {"HEX", "R", "G", "B"};
+		int[] rgb = {(primary >> 16) & 0xFF, (primary >> 8) & 0xFF, primary & 0xFF};
+		for (int i = 0; i < 4; i++) {
+			int fw = i == 0 ? hexW : unit;
+			boolean focus = i == 0 ? hexFocus : rgbField == i;
+			boolean hov = Draw.inside(mx, my, fx, y, fw, fh);
+			StudioScreen.rr(ctx, fx, y, fw, fh, 7, focus ? StudioScreen.cAccent() : StudioScreen.cFieldLine());
+			StudioScreen.rr(ctx, fx + 1, y + 1, fw - 2, fh - 2, 6, hov && !focus ? StudioScreen.pc(0xFF262B34, 0xFFE6E9EE) : StudioScreen.cField());
+			String v;
+			if (i == 0) {
+				v = "#" + hexText;
+			} else {
+				v = focus ? rgbText.toString() : Integer.toString(rgb[i - 1]);
+			}
+			if (focus && (System.currentTimeMillis() / 500) % 2 == 0) {
+				v += "_";
+			}
+			int vw2 = Ui.widthSmall(this.font, v);
+			Ui.drawCenteredLine(ctx, this.font, Ui.small(Ui.fitSmall(this.font, v, fw - 6)),
+				fx + Math.max(3, (fw - vw2) / 2), y + fh / 2, Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, StudioScreen.cText());
+			int lw = Ui.widthSmall(this.font, labels[i]);
+			Ui.drawTop(ctx, this.font, Ui.small(labels[i]), fx + (fw - lw) / 2, y + fh + 4, Ui.TOP_SMALL,
+				StudioScreen.cFaint());
+			hits.add(new int[] {fx, y, fw, fh, 404 + i});
+			fx += fw + 5;
+		}
+		y += fh + 4 + Ui.SMALL_H + 14;
+		ctx.fill(rightX + 1, y, rightX + rightW - 1, y + 1, StudioScreen.cLine());
+		y += 14;
 
-		// Farben im Bild
-		y = palette(ctx, x, y, w, "resourcepackstudio.editor.in_image", imageColours, 500, mx, my);
+		// Farben im Bild, zuletzt benutzt
+		y = palette(ctx, x, y, w, "resourcepackstudio.editor.in_image", imageColours, 500, mx, my, true);
 		int[] rec = recent.stream().mapToInt(Integer::intValue).toArray();
 		if (rec.length > 0) {
-			y = palette(ctx, x, y, w, "resourcepackstudio.editor.recent", rec, 600, mx, my);
+			y = palette(ctx, x, y + 4, w, "resourcepackstudio.editor.recent", rec, 600, mx, my, false);
 		}
 
-		// Unten: Aufloesung, Aktionen, Speichern.
-		int bottom = py + ph - 10;
+		// Unten: Aufloesung und Aktionen
+		int bottom = py + ph - 1 - PAD;
 		int by = bottom - BTN_H;
 		int half = (w - GAP) / 2;
-		button(ctx, x, by, half, BTN_H, Component.translatable("resourcepackstudio.create.cancel").getString(), false, false, mx, my);
-		hits.add(new int[] {x, by, half, BTN_H, 30});
-		button(ctx, x + half + GAP, by, half, BTN_H, Component.translatable("resourcepackstudio.editor.save").getString(), true, false, mx, my);
-		hits.add(new int[] {x + half + GAP, by, half, BTN_H, 31});
-		by -= BTN_H + GAP;
-		button(ctx, x, by, half, BTN_H, Component.translatable("resourcepackstudio.editor.clear").getString(), false, false, mx, my);
-		hits.add(new int[] {x, by, half, BTN_H, 32});
+		ghost(ctx, x, by, half, BTN_H, "trash", key("clear"), mx, my, 32);
 		if (Draw.inside(mx, my, x, by, half, BTN_H)) {
-			tip(Component.translatable("resourcepackstudio.editor.clear.tip").getString(), mx, my);
+			tip(key("clear.tip"), x + half / 2, by - 30);
 		}
-		button(ctx, x + half + GAP, by, half, BTN_H, Component.translatable("resourcepackstudio.editor.hide").getString(), false, false, mx, my);
-		hits.add(new int[] {x + half + GAP, by, half, BTN_H, 33});
+		ghost(ctx, x + half + GAP, by, half, BTN_H, "droplet_off", key("hide"), mx, my, 33);
 		if (Draw.inside(mx, my, x + half + GAP, by, half, BTN_H)) {
 			tip(Component.translatable(item.particle()
-				? "resourcepackstudio.editor.hide.particle" : "resourcepackstudio.editor.hide.tip").getString(), mx, my);
+				? "resourcepackstudio.editor.hide.particle" : "resourcepackstudio.editor.hide.tip").getString(),
+				x + half + GAP + half / 2, by - 30);
 		}
-
 		NativeImage img = cur();
 		boolean square = !strip && frames.stream().allMatch(f -> f.getWidth() == f.getHeight());
 		if (square) {
-			by -= BTN_H + GAP + 2;
-			int rw = (w - GAP * 5) / 6;
-			for (int i = SIZES.length - 1; i >= 0; i--) {
-				int rx = x + i * (rw + GAP);
-				button(ctx, rx, by, rw, BTN_H, Integer.toString(SIZES[i]), img.getWidth() == SIZES[i], false, mx, my);
-				hits.add(new int[] {rx, by, rw, BTN_H, 700 + i});
+			int sh = 34;
+			int sy = by - 10 - sh;
+			StudioScreen.rr(ctx, x, sy, w, sh, 9, StudioScreen.cFieldLine());
+			StudioScreen.rr(ctx, x + 1, sy + 1, w - 2, sh - 2, 8, StudioScreen.cField());
+			int cw = (w - 6) / SIZES.length;
+			for (int i = 0; i < SIZES.length; i++) {
+				int cx = x + 3 + i * cw;
+				boolean on = img.getWidth() == SIZES[i];
+				boolean hov = Draw.inside(mx, my, cx, sy + 3, cw, sh - 6);
+				if (on) {
+					StudioScreen.rr(ctx, cx, sy + 3, cw, sh - 6, 6, StudioScreen.cAccent());
+				} else if (hov) {
+					StudioScreen.rr(ctx, cx, sy + 3, cw, sh - 6, 6, StudioScreen.pc(0xFF262B34, 0xFFE6E9EE));
+				}
+				String s = Integer.toString(SIZES[i]);
+				Component t = on ? Ui.bold(s) : Ui.small(s);
+				int tw = on ? Ui.widthBold(this.font, s) : Ui.widthSmall(this.font, s);
+				if (on) {
+					Ui.drawCenteredLine(ctx, this.font, t, cx + (cw - tw) / 2, sy + sh / 2, Ui.BODY_H, Ui.BODY_D,
+						Ui.TOP_BODY, 0xFFFFFFFF);
+				} else {
+					Ui.drawCenteredLine(ctx, this.font, t, cx + (cw - tw) / 2, sy + sh / 2, Ui.SMALL_H, Ui.SMALL_D,
+						Ui.TOP_SMALL, StudioScreen.cBody());
+				}
+				hits.add(new int[] {cx, sy + 3, cw, sh - 6, 700 + i});
 			}
-			Ui.drawTop(ctx, this.font, Ui.small(Component.translatable("resourcepackstudio.editor.resolution").getString()),
-				x, by - Ui.SMALL_H - 5, Ui.TOP_SMALL, Theme.TEXT_MUTED);
+			heading(ctx, x, sy - Ui.BODY_H - 8, w, key("resolution"), key("resolution.sub"));
 		}
 	}
 
-	private int palette(GuiGraphicsExtractor ctx, int x, int y, int w, String key, int[] colours, int action, int mx, int my) {
-		Ui.drawTop(ctx, this.font, Ui.small(Component.translatable(key).getString()), x, y, Ui.TOP_SMALL, Theme.TEXT_MUTED);
-		y += Ui.SMALL_H + 5;
-		int cell = 13;
-		int per = Math.max(1, (w + 2) / (cell + 2));
-		for (int i = 0; i < colours.length; i++) {
-			int cx = x + (i % per) * (cell + 2);
-			int cy = y + (i / per) * (cell + 2);
-			swatch(ctx, cx, cy, cell, colours[i]);
-			if (colours[i] == primary) {
-				Draw.roundedOutline(ctx, cx - 1, cy - 1, cell + 2, cell + 2, 1, 0xFFFFFFFF);
+	/** Ueberschrift links, Zusatz rechts. Gibt die Oberkante des Inhalts darunter zurueck. */
+	private int heading(GuiGraphicsExtractor ctx, int x, int y, int w, String left, String right) {
+		Ui.drawTop(ctx, this.font, Ui.bold(left), x, y, Ui.TOP_BODY, StudioScreen.cText());
+		if (right != null && !right.isEmpty()) {
+			int rw = Ui.widthSmall(this.font, right);
+			Ui.drawTop(ctx, this.font, Ui.small(right), x + w - rw, y + Ui.BODY_H - Ui.SMALL_H, Ui.TOP_SMALL,
+				StudioScreen.cMuted());
+		}
+		return y + Ui.BODY_H + 10;
+	}
+
+	/** Runder Griff auf Farbfeld und Reglern: weisser Ring, innen die Farbe. Normale Flaechen, liegen ueber dem Verlauf. */
+	private static void knob(GuiGraphicsExtractor ctx, int cx, int cy, int r, int fill) {
+		Draw.dot(ctx, cx, cy, r + 1, 0x66000000);
+		Draw.dot(ctx, cx, cy, r, 0xFFFFFFFF);
+		Draw.dot(ctx, cx, cy, r - 2, fill);
+	}
+
+	private int palette(GuiGraphicsExtractor ctx, int x, int y, int w, String key, int[] colours, int action, int mx, int my,
+	                    boolean count) {
+		y = heading(ctx, x, y, w, Component.translatable(key).getString(),
+			count ? Component.translatable("resourcepackstudio.editor.colours", colours.length).getString() : null);
+		int gap = 5;
+		int per = 10;
+		int cell = (w - gap * (per - 1)) / per;
+		int rows = Math.min(3, (colours.length + per - 1) / per);
+		for (int i = 0; i < Math.min(colours.length, rows * per); i++) {
+			int cx = x + (i % per) * (cell + gap);
+			int cy = y + (i / per) * (cell + gap);
+			boolean sel = colours[i] == primary;
+			if (sel) {
+				Draw.roundedRect(ctx, cx - 3, cy - 3, cell + 6, cell + 6, 6, StudioScreen.cAccent());
+				Draw.roundedRect(ctx, cx - 1, cy - 1, cell + 2, cell + 2, 5, StudioScreen.cBar());
 			}
+			swatch(ctx, cx, cy, cell, cell, colours[i]);
 			hits.add(new int[] {cx, cy, cell, cell, action + i});
 			if (Draw.inside(mx, my, cx, cy, cell, cell)) {
-				tip("#" + hex(colours[i]), mx, my);
+				tip("#" + hex(colours[i]), cx + cell / 2, cy + cell + 6);
 			}
 		}
-		int rows = colours.length == 0 ? 0 : (colours.length + per - 1) / per;
-		return y + rows * (cell + 2) + 6;
+		if (colours.length == 0) {
+			return y;
+		}
+		return y + rows * (cell + gap) - gap + 14;
 	}
 
 	/** Farbfeld mit Karomuster darunter, damit man Durchsichtiges sieht. */
 	private void swatch(GuiGraphicsExtractor ctx, int x, int y, int s, int argb) {
-		if (s <= 0) {
+		swatch(ctx, x, y, s, s, argb);
+	}
+
+	private void swatch(GuiGraphicsExtractor ctx, int x, int y, int w, int h, int argb) {
+		if (w <= 0 || h <= 0) {
 			return;
 		}
-		int h = s / 2;
-		ctx.fill(x, y, x + h, y + h, 0xFF3A3D44);
-		ctx.fill(x + h, y, x + s, y + h, 0xFF2C2F35);
-		ctx.fill(x, y + h, x + h, y + s, 0xFF2C2F35);
-		ctx.fill(x + h, y + h, x + s, y + s, 0xFF3A3D44);
-		ctx.fill(x, y, x + s, y + s, argb);
-		Draw.roundedOutline(ctx, x - 1, y - 1, s + 2, s + 2, 1, Theme.DIVIDER);
-	}
-
-	private void glyph(GuiGraphicsExtractor ctx, String[] rows, int x, int y, int scale, int argb) {
-		for (int r = 0; r < rows.length; r++) {
-			String row = rows[r];
-			for (int c = 0; c < row.length(); c++) {
-				if (row.charAt(c) == '#') {
-					ctx.fill(x + c * scale, y + r * scale, x + (c + 1) * scale, y + (r + 1) * scale, argb);
-				}
-			}
+		if ((argb >>> 24) != 0xFF) {
+			int hw = w / 2;
+			int hh = h / 2;
+			ctx.fill(x, y, x + hw, y + hh, 0xFFE1E4E9);
+			ctx.fill(x + hw, y, x + w, y + hh, 0xFF9AA0A8);
+			ctx.fill(x, y + hh, x + hw, y + h, 0xFF9AA0A8);
+			ctx.fill(x + hw, y + hh, x + w, y + h, 0xFFE1E4E9);
 		}
+		ctx.fill(x, y, x + w, y + h, argb);
+		Draw.roundedOutline(ctx, x, y, w, h, 0, StudioScreen.pc(0x1FFFFFFF, 0x22000000));
 	}
 
-	private void button(GuiGraphicsExtractor ctx, int x, int y, int w, int h, String label, boolean on, boolean off, int mx, int my) {
-		boolean hov = !off && Draw.inside(mx, my, x, y, w, h);
-		Surface.row(ctx, x, y, w, h, on ? Theme.TOGGLE_ON : hov ? Theme.FIELD_HOVER : Theme.FIELD);
-		String t = Ui.fit(this.font, label, w - 6);
-		int tw = Ui.width(this.font, t);
-		Ui.drawCenteredIn(ctx, this.font, Ui.text(t), x + (w - tw) / 2, y, h,
-			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, on ? 0xFFFFFFFF : off ? Theme.TEXT_FAINT : Theme.TEXT);
-	}
-
-	private void smallButton(GuiGraphicsExtractor ctx, int x, int y, int w, int h, String label, int mx, int my, int action) {
-		button(ctx, x, y, w, h, label, false, false, mx, my);
-		hits.add(new int[] {x, y, w, h, action});
-	}
-
-	private void tip(String text, int mx, int my) {
+	private void tip(String text, int x, int y) {
+		this.tipKey = null;
 		this.tooltip = text;
-		this.tooltipX = mx;
-		this.tooltipY = my;
+		this.tooltipX = x;
+		this.tooltipY = y;
+	}
+
+	/**
+	 * Hinweis: am Werkzeug rechts daneben (mit Taste), sonst zentriert unter dem
+	 * Knopf. Glas wie im LumiLib-Menue - liegt sicher ueber Bild und Schrift.
+	 */
+	private void drawTooltip(GuiGraphicsExtractor ctx) {
+		if (tooltip == null) {
+			return;
+		}
+		int kw = tipKey == null ? 0 : Ui.widthSmall(this.font, tipKey) + 12 + 8;
+		int tw = Ui.widthSmall(this.font, tooltip) + 20 + kw;
+		int th = 26;
+		boolean side = tooltipX < px + TOOLS_W + 20;
+		int bx = side ? tooltipX : tooltipX - tw / 2;
+		int by = side ? tooltipY - th / 2 : tooltipY;
+		bx = Math.max(4, Math.min(bx, this.width - tw - 4));
+		by = Math.max(4, Math.min(by, this.height - th - 4));
+		if (!Surface.glassPanel(ctx, bx, by, tw, th, Theme.PANEL | 0xFF000000)) {
+			Surface.panel(ctx, bx, by, tw, th, Theme.PANEL | 0xFF000000);
+		}
+		Surface.rimPanel(ctx, bx, by, tw, th, Theme.RIM);
+		Ui.drawCenteredLine(ctx, this.font, Ui.small(tooltip), bx + 10, by + th / 2, Ui.SMALL_H, Ui.SMALL_D,
+			Ui.TOP_SMALL, StudioScreen.cText());
+		if (tipKey != null) {
+			int kx = bx + tw - kw + 4;
+			Draw.roundedRect(ctx, kx, by + 6, kw - 12, th - 12, 4, StudioScreen.pc(0xFF1A1E24, 0xFFEEF0F4));
+			Ui.drawCenteredLine(ctx, this.font, Ui.small(tipKey), kx + 6, by + th / 2, Ui.SMALL_H, Ui.SMALL_D,
+				Ui.TOP_SMALL, StudioScreen.cMuted());
+		}
 	}
 
 	/** Bildpunkt unter der Maus, oder null ausserhalb des Bilds. */
@@ -1029,11 +1349,12 @@ public final class EditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+	protected boolean scaledMouseClicked(MouseButtonEvent click, boolean doubled) {
 		double mx = click.x();
 		double my = click.y();
 		int button = click.button();
 		hexFocus = false;
+		commitRgb();
 
 		// Verschieben der Ansicht: mittlere Taste oder Leertaste.
 		if (Draw.inside(mx, my, vx, vy, vw, vh)
@@ -1051,8 +1372,8 @@ public final class EditorScreen extends Screen {
 		}
 
 		int[] p = pixelAt(mx, my);
-		if (p == null || (button != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && button != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT)) {
-			return super.mouseClicked(click, doubled);
+		if (p == null || (button != GLFW.GLFW_MOUSE_BUTTON_LEFT && button != GLFW.GLFW_MOUSE_BUTTON_RIGHT)) {
+			return super.scaledMouseClicked(click, doubled);
 		}
 		boolean right = button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
 		NativeImage img = cur();
@@ -1111,6 +1432,9 @@ public final class EditorScreen extends Screen {
 			swapColours();
 		} else if (a == 404) {
 			hexFocus = true;
+		} else if (a >= 405 && a <= 407) {
+			rgbField = a - 404;
+			rgbText.setLength(0);
 		} else if (a >= 500 && a < 600) {
 			pickPalette(imageColours, a - 500, button);
 		} else if (a >= 600 && a < 700) {
@@ -1126,6 +1450,9 @@ public final class EditorScreen extends Screen {
 				case 20 -> brush = Math.min(16, brush + 1);
 				case 21 -> brush = Math.max(1, brush - 1);
 				case 22 -> filledShapes = !filledShapes;
+				case 40 -> zoomStep(-1);
+				case 41 -> zoomStep(1);
+				case 42 -> fit();
 				case 30 -> onClose();
 				case 31 -> save();
 				case 32 -> {
@@ -1154,6 +1481,39 @@ public final class EditorScreen extends Screen {
 		}
 	}
 
+	/** Zoom um die Mitte der Zeichenflaeche. */
+	private void zoomStep(int dir) {
+		int i = 0;
+		while (i < ZOOMS.length - 1 && ZOOMS[i] < zoom) {
+			i++;
+		}
+		int next = dir > 0 ? Math.min(ZOOMS.length - 1, ZOOMS[i] > zoom ? i : i + 1) : Math.max(0, i - 1);
+		float ix = (vw / 2.0F - panX) / zoom;
+		float iy = (vh / 2.0F - panY) / zoom;
+		zoom = ZOOMS[next];
+		panX = vw / 2.0F - ix * zoom;
+		panY = vh / 2.0F - iy * zoom;
+	}
+
+	/** R, G oder B aus dem Eingabefeld uebernehmen und das Feld verlassen. */
+	private void commitRgb() {
+		if (rgbField == 0) {
+			return;
+		}
+		applyRgb();
+		rgbField = 0;
+		rgbText.setLength(0);
+	}
+
+	private void applyRgb() {
+		if (rgbField == 0 || rgbText.length() == 0) {
+			return;
+		}
+		int v = Math.min(255, Integer.parseInt(rgbText.toString()));
+		int shift = 16 - (rgbField - 1) * 8;
+		setPrimary((primary & ~(0xFF << shift)) | (v << shift));
+	}
+
 	private void pickPalette(int[] colours, int i, int button) {
 		if (i < 0 || i >= colours.length) {
 			return;
@@ -1176,19 +1536,15 @@ public final class EditorScreen extends Screen {
 
 	/** Farbfeld, Farbton oder Deckkraft unter der Maus uebernehmen. */
 	private void pickColour(double mx, double my) {
-		int x = rightX;
-		int fieldW = rightW - 22;
-		int fieldH = 84;
-		int y = vy;
 		if (dragSv == 1) {
-			sat = clamp01((float) (mx - x) / (fieldW - 1));
-			val = 1.0F - clamp01((float) (my - y) / (fieldH - 1));
+			sat = clamp01((float) (mx - svX) / (svW - 1));
+			val = 1.0F - clamp01((float) (my - svY) / (svH - 1));
 			fromHsv();
 		} else if (dragSv == 2) {
-			hue = Math.min(0.999F, clamp01((float) (my - y) / (fieldH - 1)));
+			hue = Math.min(0.999F, clamp01((float) (mx - hueX) / (hueW - 1)));
 			fromHsv();
 		} else if (dragSv == 3) {
-			int a = Math.round(clamp01((float) (mx - x) / (rightW - 1)) * 255);
+			int a = Math.round(clamp01((float) (mx - alX) / (alW - 1)) * 255);
 			primary = (a << 24) | (primary & 0xFFFFFF);
 			if (!hexFocus) {
 				hexText.setLength(0);
@@ -1205,7 +1561,7 @@ public final class EditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseDragged(MouseButtonEvent click, double dx, double dy) {
+	protected boolean scaledMouseDragged(MouseButtonEvent click, double dx, double dy) {
 		if (panning) {
 			panX += (float) dx;
 			panY += (float) dy;
@@ -1229,23 +1585,23 @@ public final class EditorScreen extends Screen {
 			}
 			return true;
 		}
-		return super.mouseDragged(click, dx, dy);
+		return super.scaledMouseDragged(click, dx, dy);
 	}
 
 	@Override
-	public boolean mouseReleased(MouseButtonEvent click) {
+	protected boolean scaledMouseReleased(MouseButtonEvent click) {
 		painting = false;
 		panning = false;
 		dragSv = 0;
 		dragBase = null;
 		lastPx = lastPy = -1;
-		return super.mouseReleased(click);
+		return super.scaledMouseReleased(click);
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+	protected boolean scaledMouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
 		if (!Draw.inside(mouseX, mouseY, vx, vy, vw, vh) || vertical == 0) {
-			return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
+			return super.scaledMouseScrolled(mouseX, mouseY, horizontal, vertical);
 		}
 		int i = 0;
 		while (i < ZOOMS.length - 1 && ZOOMS[i] < zoom) {
@@ -1268,8 +1624,44 @@ public final class EditorScreen extends Screen {
 	@Override
 	public boolean keyPressed(KeyEvent input) {
 		int key = input.key();
-		boolean ctrl = input.hasControlDown();
-		boolean sh = input.hasShiftDown();
+		boolean ctrl = (input.hasControlDown() & GLFW.GLFW_MOD_CONTROL) != 0;
+		boolean sh = (input.hasControlDown() & GLFW.GLFW_MOD_SHIFT) != 0;
+		if (key == GLFW.GLFW_KEY_TAB && (hexFocus || rgbField != 0)) {
+			// Tab: HEX -> R -> G -> B -> HEX
+			int at = hexFocus ? 0 : rgbField;
+			if (hexFocus) {
+				applyHex();
+				hexFocus = false;
+			} else {
+				commitRgb();
+			}
+			int next = (at + (sh ? 3 : 1)) % 4;
+			if (next == 0) {
+				hexFocus = true;
+			} else {
+				rgbField = next;
+				rgbText.setLength(0);
+			}
+			return true;
+		}
+		if (rgbField != 0) {
+			if (key == GLFW.GLFW_KEY_BACKSPACE) {
+				if (rgbText.length() > 0) {
+					rgbText.setLength(rgbText.length() - 1);
+				}
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+				commitRgb();
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_ESCAPE) {
+				rgbField = 0;
+				rgbText.setLength(0);
+				return true;
+			}
+			return true;
+		}
 		if (hexFocus) {
 			if (key == com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE) {
 				if (hexText.length() > 0) {
@@ -1345,8 +1737,16 @@ public final class EditorScreen extends Screen {
 				fit();
 				return true;
 			}
-			if (frames.size() > 1 && (key == com.mojang.blaze3d.platform.InputConstants.KEY_LEFT || key == com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT)) {
-				frame = (frame + (key == com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT ? 1 : frames.size() - 1)) % frames.size();
+			if (key == GLFW.GLFW_KEY_EQUAL || key == GLFW.GLFW_KEY_KP_ADD) {
+				zoomStep(1);
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_MINUS || key == GLFW.GLFW_KEY_KP_SUBTRACT) {
+				zoomStep(-1);
+				return true;
+			}
+			if (frames.size() > 1 && (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT)) {
+				frame = (frame + (key == GLFW.GLFW_KEY_RIGHT ? 1 : frames.size() - 1)) % frames.size();
 				viewDirty = true;
 				coloursDirty = true;
 				return true;
@@ -1365,6 +1765,18 @@ public final class EditorScreen extends Screen {
 
 	@Override
 	public boolean charTyped(CharacterEvent input) {
+		if (rgbField != 0) {
+			String t = input.codepointAsString();
+			if (t != null) {
+				for (char c : t.toCharArray()) {
+					if (Character.isDigit(c) && rgbText.length() < 3) {
+						rgbText.append(c);
+					}
+				}
+				applyRgb();
+			}
+			return true;
+		}
 		if (!hexFocus) {
 			// "#" schaltet das Raster um.
 			String s = input.codepointAsString();

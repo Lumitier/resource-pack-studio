@@ -122,9 +122,43 @@ public final class PackScanner {
 			}
 		}
 
+		// Jedes Pack EINMAL auflisten. Daraus entstehen auch die Eintraege
+		// fuer alles, was kein Vanilla-Bild und kein Sound ist (Modelle,
+		// Sprachen, Shader, OptiFine-Formate, andere Mods ...).
+		Map<Pack, Map<String, String>> listing = new LinkedHashMap<>();
+		for (Pack pack : packs) {
+			try {
+				listing.put(pack, names(pack));
+			} catch (Exception e) {
+				problems.add(pack.name() + ": " + e.getMessage());
+				ResourcePackStudio.LOGGER.warn("[Resource Pack Studio] Could not read pack {}", pack.path(), e);
+			}
+		}
+
 		Map<StudioItem, List<Variant>> variants = new LinkedHashMap<>();
+		java.util.Set<String> known = new java.util.HashSet<>();
 		for (StudioItem item : items) {
 			variants.put(item, new ArrayList<>());
+			for (StudioItem.Part part : item.parts()) {
+				for (StudioItem.Candidate c : part.candidates()) {
+					known.add(c.path().toLowerCase(Locale.ROOT));
+				}
+			}
+		}
+		java.util.TreeMap<String, String> files = new java.util.TreeMap<>();
+		for (Map<String, String> names : listing.values()) {
+			for (String lower : names.keySet()) {
+				if (known.contains(lower)) {
+					continue;
+				}
+				String cat = StudioItems.fileCategory(lower);
+				if (cat != null) {
+					files.putIfAbsent(lower, cat);
+				}
+			}
+		}
+		for (Map.Entry<String, String> f : files.entrySet()) {
+			variants.put(StudioItems.file(f.getKey(), f.getValue()), new ArrayList<>());
 		}
 
 		// Kandidaten EINMAL kleingeschrieben vorbereiten - nicht fuer jedes
@@ -149,9 +183,10 @@ public final class PackScanner {
 			legacy.add(l);
 		}
 
-		for (Pack pack : packs) {
+		for (Map.Entry<Pack, Map<String, String>> pk : listing.entrySet()) {
+			Pack pack = pk.getKey();
 			try {
-				index(pack, variants, paths, legacy);
+				index(pack, pk.getValue(), variants, paths, legacy);
 			} catch (Exception e) {
 				problems.add(pack.name() + ": " + e.getMessage());
 				ResourcePackStudio.LOGGER.warn("[Resource Pack Studio] Could not read pack {}", pack.path(), e);
@@ -245,17 +280,8 @@ public final class PackScanner {
 	// Texturen suchen
 	// ------------------------------------------------------------------
 
-	private static void index(Pack pack, Map<StudioItem, List<Variant>> variants,
-	                          List<String[][]> paths, List<boolean[][]> legacyFlags) throws IOException {
-		// Bei Zips alle Eintraege EINMAL einlesen, dann nur noch nachschlagen.
-		// Kleingeschrieben -> wie es WIRKLICH in der Zip steht: Manche Packs
-		// haben die Gross-/Kleinschreibung falsch, gelesen wird spaeter aber
-		// mit dem echten Namen.
-		//
-		// ORDNER GENAUSO: einmal durchlaufen statt jede moegliche Datei
-		// einzeln zu pruefen. Bei ueber 5000 Eintraegen (davon 4000 Sounds)
-		// und 20 entpackten Packs waren das ueber 200.000 Dateizugriffe -
-		// die Suche dauerte 4,6 statt 0,1 Sekunden.
+	/** Alle Dateien des Packs: kleingeschrieben -> wie sie wirklich heissen. */
+	private static Map<String, String> names(Pack pack) throws IOException {
 		Map<String, String> names = new HashMap<>();
 		if (pack.zip()) {
 			try (ZipFile zip = new ZipFile(pack.path().toFile())) {
@@ -274,13 +300,14 @@ public final class PackScanner {
 		} else {
 			// Nur die Ordner, in denen gesucht wird - nicht das ganze Pack.
 			// optifine/mcpatcher: Custom Skies.
-			for (String dir : new String[] {"assets/minecraft/textures", "assets/minecraft/sounds",
-					"assets/minecraft/optifine/sky", "assets/minecraft/mcpatcher/sky"}) {
+			// Der ganze assets-Ordner: Neben Bildern und Sounds zaehlen
+			// jetzt auch Modelle, Sprachen, Shader und andere Mods.
+			for (String dir : new String[] {"assets"}) {
 				Path root = pack.path().resolve(dir);
 				if (!Files.isDirectory(root)) {
 					continue;
 				}
-				try (java.util.stream.Stream<Path> files = Files.walk(root, 12)) {
+				try (java.util.stream.Stream<Path> files = Files.walk(root, 16)) {
 					files.filter(Files::isRegularFile).forEach(f -> {
 						String rel = pack.path().relativize(f).toString().replace('\\', '/');
 						names.putIfAbsent(rel.toLowerCase(Locale.ROOT), rel);
@@ -288,6 +315,11 @@ public final class PackScanner {
 				}
 			}
 		}
+		return names;
+	}
+
+	private static void index(Pack pack, Map<String, String> names, Map<StudioItem, List<Variant>> variants,
+	                          List<String[][]> paths, List<boolean[][]> legacyFlags) {
 		int n = 0;
 		for (Map.Entry<StudioItem, List<Variant>> en : variants.entrySet()) {
 			if (en.getKey().sky()) {
