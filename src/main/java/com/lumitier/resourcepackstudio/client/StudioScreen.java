@@ -1660,7 +1660,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	private static void openStudioFolder() {
 		try {
 			java.nio.file.Files.createDirectories(ResourcePackStudio.packsDir());
-			net.minecraft.util.Util.getPlatform().openFile(ResourcePackStudio.packsDir().toFile());
+			net.minecraft.util.Util.getPlatform().openPath(ResourcePackStudio.packsDir());
 		} catch (Exception e) {
 			ResourcePackStudio.LOGGER.warn("[Resource Pack Studio] Could not open {}", ResourcePackStudio.packsDir(), e);
 		}
