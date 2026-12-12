@@ -62,3 +62,15 @@ java {
 jar {
 	from("LICENSE") { rename { "${it}_resourcepackstudio" } }
 }
+
+// NeoForge 26.3: minecraft-dependencies verlangt lwjgl-freetype "strictly
+// 3.4.3-mojang-2.15.0", das LWJGL-BOM von FancyModLoader 3.4.3. Seit dem
+// 12.12.2026 loest Gradle das nicht mehr auf. Die Mojang-Fassung gewinnt -
+// genau die laedt das Spiel ohnehin.
+configurations.configureEach {
+	resolutionStrategy.eachDependency { d ->
+		if (d.requested.group == 'org.lwjgl' && d.requested.name == 'lwjgl-freetype') {
+			d.useVersion '3.4.3-mojang-2.15.0'
+		}
+	}
+}
