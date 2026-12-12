@@ -3301,7 +3301,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 			return true;
 		}
 		int k = input.key();
-		if ((k == GLFW.GLFW_KEY_UP || k == GLFW.GLFW_KEY_DOWN) && moveSelection(k == GLFW.GLFW_KEY_DOWN ? 1 : -1)) {
+		if ((k == com.mojang.blaze3d.platform.InputConstants.KEY_UP || k == com.mojang.blaze3d.platform.InputConstants.KEY_DOWN) && moveSelection(k == com.mojang.blaze3d.platform.InputConstants.KEY_DOWN ? 1 : -1)) {
 			return true;
 		}
 		// Das Suchfeld zuerst. Escape leert es bzw. nimmt den Fokus - erst
