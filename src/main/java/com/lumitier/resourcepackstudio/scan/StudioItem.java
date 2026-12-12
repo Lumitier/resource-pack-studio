@@ -57,6 +57,11 @@ public record StudioItem(String id, String group, List<Part> parts, List<Box> bo
 
 		/** Pfad im Pack: Bilder unter textures/ als .png, Sounds als .ogg. */
 		public static String file(String path) {
+			// Beliebige Datei eines Packs (Modell, Sprache, Shader ...): der
+			// Pfad steht schon vollstaendig da.
+			if (path.startsWith(StudioItems.RAW)) {
+				return path.substring(StudioItems.RAW.length());
+			}
 			return path.startsWith(SOUNDS) ? ASSETS + path + ".ogg" : TEXTURES + path + ".png";
 		}
 	}
@@ -119,6 +124,16 @@ public record StudioItem(String id, String group, List<Part> parts, List<Box> bo
 	 * Ruestung hat: Lava, Wasser, Feuer, Sonne, Mobs, Oberflaeche ...
 	 * Siehe StudioItems.TEX_ID.
 	 */
+	/** Beliebige Datei (kein Vanilla-Bild, kein Sound) - siehe StudioItems.fileCategory. */
+	public boolean file() {
+		return id.startsWith(StudioItems.FILE_ID);
+	}
+
+	/** Pfad der Datei im Pack, nur bei file(). */
+	public String filePath() {
+		return id.substring(StudioItems.FILE_ID.length());
+	}
+
 	public boolean texture() {
 		return id.startsWith(StudioItems.TEX_ID);
 	}
