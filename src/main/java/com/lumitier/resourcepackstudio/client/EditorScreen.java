@@ -632,6 +632,12 @@ public final class EditorScreen extends ScaledScreen {
 		return 0.675F;
 	}
 
+	/** Gehoert zu einem Block in der Welt? Partikel und HUD nicht, auch wenn sie Blockbilder benutzen. */
+	private static boolean blockTexture(StudioItem it) {
+		return !it.particle() && !it.hud()
+			&& it.parts().stream().anyMatch(p -> p.modern().startsWith("block/"));
+	}
+
 	@Override
 	protected boolean integerScale() {
 		return false;
@@ -1163,12 +1169,18 @@ public final class EditorScreen extends ScaledScreen {
 		int bottom = py + ph - 1 - PAD;
 		int by = bottom - BTN_H;
 		int half = (w - GAP) / 2;
-		ghost(ctx, x, by, half, BTN_H, "trash", key("clear"), mx, my, 32);
-		if (Draw.inside(mx, my, x, by, half, BTN_H)) {
-			tip(key("clear.tip"), x + half / 2, by - 30);
+		// Bloecke lassen sich nicht mit einem Klick unsichtbar machen: Freie
+		// Sicht durch Gras oder Blaetter waere ein Vorteil gegenueber anderen.
+		boolean canHide = !blockTexture(item);
+		int clearW = canHide ? half : w;
+		ghost(ctx, x, by, clearW, BTN_H, "trash", key("clear"), mx, my, 32);
+		if (Draw.inside(mx, my, x, by, clearW, BTN_H)) {
+			tip(key("clear.tip"), x + clearW / 2, by - 30);
 		}
-		ghost(ctx, x + half + GAP, by, half, BTN_H, "droplet_off", key("hide"), mx, my, 33);
-		if (Draw.inside(mx, my, x + half + GAP, by, half, BTN_H)) {
+		if (canHide) {
+			ghost(ctx, x + half + GAP, by, half, BTN_H, "droplet_off", key("hide"), mx, my, 33);
+		}
+		if (canHide && Draw.inside(mx, my, x + half + GAP, by, half, BTN_H)) {
 			tip(Component.translatable(item.particle()
 				? "resourcepackstudio.editor.hide.particle" : "resourcepackstudio.editor.hide.tip").getString(),
 				x + half + GAP + half / 2, by - 30);
