@@ -1313,6 +1313,15 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	// 1080p), damit Studio und Menue gleich gross wirken.
 	// ==================================================================
 
+	/** Darunter laegen Suche und Knoepfe uebereinander (braucht LumiLib 2.4.0-beta.7). */
+	protected int minLogicalWidth() {
+		return 920;
+	}
+
+	protected int minLogicalHeight() {
+		return 530;
+	}
+
 	@Override
 	protected float densityFactor() {
 		return 0.675F;
@@ -1324,7 +1333,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	private static final int TOP_H = 46;
-	private static final int CAT_W = 168;
+	private static final int CAT_W = 180;
 	private static final int LIST_W = 214;
 	private static final int STATUS_H = 38;
 	private static final int SIDE_PAD = 16;
@@ -1413,11 +1422,13 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	private void layout() {
-		float pwF = this.width * 0.81F;
+		// 81 % der Breite, in kleinen Fenstern bis fast an den Rand.
+		float pwF = Math.min(this.width * 0.97F, Math.max(this.width * 0.81F, 890.0F));
 		float phF = pwF * 0.57F;
-		if (phF > this.height * 0.92F) {
-			phF = this.height * 0.92F;
-			pwF = phF / 0.57F;
+		float maxH = this.height * (this.height < 640 ? 0.96F : 0.92F);
+		if (phF > maxH) {
+			phF = maxH;
+			pwF = Math.max(phF / 0.57F, Math.min(this.width * 0.97F, 890.0F));
 		}
 		this.pw = Math.round(pwF);
 		this.ph = Math.round(phF);
@@ -1652,7 +1663,7 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		}
 		ic(ctx, "folder", x + 9, fy + CATROW_H / 2.0F - 6.5F, 13, over ? cText() : cMuted());
 		Ui.drawCenteredLine(ctx, this.textRenderer,
-			Ui.text(Text.translatable("resourcepackstudio.option.open_folder").getString()), x + 30,
+			Ui.text(Ui.fit(this.textRenderer, Text.translatable("resourcepackstudio.option.open_folder").getString(), w - 36)), x + 30,
 			fy + CATROW_H / 2, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, over ? cText() : cBody());
 		this.hits.add(new Hit(x, fy, w, CATROW_H, StudioScreen::openStudioFolder));
 	}
@@ -2242,6 +2253,10 @@ public final class StudioScreen extends ScaledScreen implements LumiScreen {
 		int right = cx + cw;
 		if (it.parts().size() == 1) {
 			String imp = Text.translatable(importing ? "resourcepackstudio.import.waiting" : "resourcepackstudio.import.card").getString();
+			// Schmal: Der Name des Items ist wichtiger als das lange Wort.
+			if (cw < 540 && !importing) {
+				imp = "PNG";
+			}
 			this.toolImportW = Ui.width(this.textRenderer, imp) + 40;
 			this.toolImportX = right - toolImportW;
 			toolButton(ctx, "upload", imp, toolImportX, toolY, toolImportW, false, mouseX, mouseY);

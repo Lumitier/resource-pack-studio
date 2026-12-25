@@ -627,6 +627,15 @@ public final class EditorScreen extends ScaledScreen {
 	// Farben rechts. Im Massstab der LumiLib-Seiten (1,35 bei 1080p).
 	// ------------------------------------------------------------------
 
+	/** Darunter laegen Suche und Knoepfe uebereinander (braucht LumiLib 2.4.0-beta.7). */
+	protected int minLogicalWidth() {
+		return 920;
+	}
+
+	protected int minLogicalHeight() {
+		return 530;
+	}
+
 	@Override
 	protected float densityFactor() {
 		return 0.675F;
@@ -659,11 +668,13 @@ public final class EditorScreen extends ScaledScreen {
 	}
 
 	private void layout() {
-		float pwF = this.width * 0.81F;
+		// 81 % der Breite, in kleinen Fenstern bis fast an den Rand.
+		float pwF = Math.min(this.width * 0.97F, Math.max(this.width * 0.81F, 890.0F));
 		float phF = pwF * 0.57F;
-		if (phF > this.height * 0.92F) {
-			phF = this.height * 0.92F;
-			pwF = phF / 0.57F;
+		float maxH = this.height * (this.height < 640 ? 0.96F : 0.92F);
+		if (phF > maxH) {
+			phF = maxH;
+			pwF = Math.max(phF / 0.57F, Math.min(this.width * 0.97F, 890.0F));
 		}
 		this.pw = Math.round(pwF);
 		this.ph = Math.round(phF);

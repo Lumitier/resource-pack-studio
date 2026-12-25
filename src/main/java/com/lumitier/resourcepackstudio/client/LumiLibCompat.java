@@ -51,7 +51,7 @@ public final class LumiLibCompat {
 			.action("rescan", StudioIndex::rescan)
 			.action("open_folder", LumiLibCompat::openFolder)
 			// Die Sprache stellt LumiLib fuer alle Mods darauf zentral ein.
-			.note("language")
+			.row(new SettingsPage.Note(Text.translatable("resourcepackstudio.option.language"), null, false))
 			.build();
 	}
 
